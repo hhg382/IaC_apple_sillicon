@@ -382,7 +382,7 @@ dev 네임스페이스의 SA가 production에 접근할 수 없어야 한다.
 |---|---|---|
 | auth can-i가 yes인데 실제로 거부됨 | Admission Controller(예: OPA)가 차단 | Admission webhook 확인 |
 | auth can-i가 no인데 실제로 허용됨 | ClusterRoleBinding을 놓쳤을 수 있음 | `--list`로 전체 권한 확인 |
-| SA에 예상치 못한 권한이 있음 | system: 접두사의 기본 ClusterRoleBinding | `kubectl get clusterrolebindings -o json | jq '...'`로 확인 |
+| SA에 예상치 못한 권한이 있음 | system: 접두사의 기본 ClusterRoleBinding | `kubectl get clusterrolebindings -o json \| jq '...'`로 확인 |
 | 특정 리소스에만 접근 불가 | apiGroups가 잘못 설정됨 | `kubectl api-resources`로 정확한 apiGroup 확인 |
 
 ---

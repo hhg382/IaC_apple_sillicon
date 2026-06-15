@@ -1887,7 +1887,7 @@ kubectl get job,cronjob -n demo 2>/dev/null | grep -E "test-job|parallel-job|dea
 
 | 증상 | 원인 | 진단 명령어 | 해결 |
 |------|------|-----------|------|
-| Job Pod가 계속 재생성됨 | restartPolicy가 Always로 설정됨 | `kubectl get pod -o yaml | grep restartPolicy` | Never 또는 OnFailure로 변경 |
+| Job Pod가 계속 재생성됨 | restartPolicy가 Always로 설정됨 | `kubectl get pod -o yaml \| grep restartPolicy` | Never 또는 OnFailure로 변경 |
 | Job이 완료 안 됨 | backoffLimit 초과 | `kubectl describe job` | 실패 원인 분석 후 backoffLimit 증가 |
 | CronJob이 Job을 생성하지 않음 | schedule이 아직 도래하지 않음 | `kubectl describe cronjob` | `lastScheduleTime` 확인 |
 | CronJob Job이 누적됨 | successfulJobsHistoryLimit 미설정 | `kubectl get job -n demo` | CronJob에 `successfulJobsHistoryLimit: 3` 설정 |
@@ -3798,7 +3798,7 @@ kubectl get deployment hpa-demo -n demo 2>&1 | grep "not found" && echo "Deploym
 | 증상 | 원인 | 진단 명령어 | 해결 |
 |------|------|-----------|------|
 | TARGETS 열이 `<unknown>` | metrics-server 미설치 또는 메트릭 수집 중 | `kubectl get apiservice v1beta1.metrics.k8s.io` | metrics-server 설치 또는 60초 대기 |
-| HPA가 스케일하지 않음 | Deployment에 resources.requests.cpu 미설정 | `kubectl get deployment -o yaml | grep requests` | requests.cpu 설정 필수(HPA CPU % 계산의 분모) |
+| HPA가 스케일하지 않음 | Deployment에 resources.requests.cpu 미설정 | `kubectl get deployment -o yaml \| grep requests` | requests.cpu 설정 필수(HPA CPU % 계산의 분모) |
 | replicas가 maxReplicas를 초과 | HPA가 아닌 다른 컨트롤러(Argo Rollouts 등)가 replicas를 변경 | `kubectl get events -n demo` | 충돌 컨트롤러 확인 |
 
 **확인 문제:**
@@ -5179,9 +5179,9 @@ kubectl get pod cnp-server cnp-client -n demo 2>/dev/null | grep -v "not found" 
 
 | 증상 | 원인 | 진단 명령어 | 해결 |
 |------|------|-----------|------|
-| CiliumNetworkPolicy 적용 후 모든 요청이 허용됨 | Cilium이 L7 정책을 지원하지 않는 버전 | `kubectl get pods -n kube-system -l k8s-app=cilium -o yaml | grep image` | Cilium 1.10+ 필요 |
+| CiliumNetworkPolicy 적용 후 모든 요청이 허용됨 | Cilium이 L7 정책을 지원하지 않는 버전 | `kubectl get pods -n kube-system -l k8s-app=cilium -o yaml \| grep image` | Cilium 1.10+ 필요 |
 | POST가 403이 아닌 타임아웃 | eBPF 정책 로딩 지연 | 몇 초 후 재시도 | 정상 동작 — eBPF 프로그램 로딩 완료 후 적용됨 |
-| `ciliumnetworkpolicies.cilium.io` CRD 미존재 | Cilium 미설치 | `kubectl get crd | grep cilium` | Cilium 설치 확인 |
+| `ciliumnetworkpolicies.cilium.io` CRD 미존재 | Cilium 미설치 | `kubectl get crd \| grep cilium` | Cilium 설치 확인 |
 
 **확인 문제:**
 

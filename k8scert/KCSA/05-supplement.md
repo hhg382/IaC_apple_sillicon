@@ -1338,7 +1338,7 @@ resources:
       - aescbc:                          # 첫 번째 프로바이더가 암호화에 사용된다
           keys:
             - name: key-2024-03          # 키 이름 (로테이션 추적용)
-              secret: Y2hhbmdlLW1lLXRvLWEtcmVhbC0zMmJ5dGUta2V5IQ==  # base64 인코딩된 32바이트 키
+              secret: <BASE64_ENCODED_32_BYTE_KEY>  # 실습 시 새로 생성한 32바이트 키를 base64 인코딩
       - identity: {}                     # 폴백: 암호화되지 않은 데이터도 읽을 수 있도록
   # ConfigMap 리소스도 암호화 가능
   - resources:
