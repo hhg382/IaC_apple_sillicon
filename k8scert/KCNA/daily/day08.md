@@ -144,6 +144,8 @@ spec:
 
 ### 2.2 ArgoCD vs Flux 비교
 
+> 성숙도 기준일: 2026-06-15, 공식 CNCF 프로젝트 페이지 기준. Argo는 2020-03-26 Incubating 단계로 수락되고 2022-12-06 Graduated가 되었으며, Flux는 2019-07-15 accepted, 2021-03-12 Incubating, 2022-11-30 Graduated 단계를 거쳤다.
+
 | 항목 | ArgoCD | Flux |
 |------|--------|------|
 | **UI** | **풍부한 웹 UI** | CLI 중심 (UI는 별도) |
@@ -812,19 +814,12 @@ kubectl get pods -n jenkins
 # ArgoCD 웹 UI: http://localhost:30800
 # CI(Jenkins: 빌드/테스트) → CD(ArgoCD: 배포) 파이프라인 구조 확인
 
-# dev 클러스터의 Deployment 배포 전략 확인
+# dev 클러스터의 demo Deployment 배포 전략 확인
 export KUBECONFIG=~/sideproejct/IaC_apple_sillicon/kubeconfig/dev.yaml
-kubectl get deployment nginx -n demo -o jsonpath='{.spec.strategy}' | python3 -m json.tool
-
-# 예상 출력:
-# {
-#     "type": "RollingUpdate",
-#     "rollingUpdate": {
-#         "maxSurge": "25%",
-#         "maxUnavailable": "25%"
-#     }
-# }
+kubectl get deployment nginx-web -n demo -o jsonpath='{.spec.strategy}' | python3 -m json.tool
 ```
+
+> 실측 필요: CAP-KCNA-004 — platform Jenkins/ArgoCD 확인과 dev/demo `nginx-web` Deployment strategy 조회 화면을 현재 명령 기준으로 다시 캡처한다.
 
 **동작 원리:** tart-infra는 CI(Jenkins)와 CD(ArgoCD)를 분리한 구조이다. Jenkins가 코드 빌드/테스트/이미지 푸시를 담당하고, ArgoCD가 Git에 업데이트된 매니페스트를 감지하여 클러스터에 자동 배포한다. RollingUpdate는 K8s 기본 배포 전략으로, maxSurge(초과 허용 Pod)와 maxUnavailable(동시 중단 허용 Pod)로 무중단 배포를 제어한다.
 
@@ -848,6 +843,7 @@ dev 클러스터의 `demo` 네임스페이스에 `nginx` Deployment를 생성하
 ```bash
 export KUBECONFIG=~/sideproejct/IaC_apple_sillicon/kubeconfig/dev.yaml
 kubectl create namespace demo --dry-run=client -o yaml | kubectl apply -f -
+kubectl delete deployment nginx -n demo --ignore-not-found=true
 kubectl create deployment nginx --image=nginx:1.25 --replicas=4 -n demo --dry-run=client -o yaml > /tmp/nginx-deploy.yaml
 ```
 
@@ -866,6 +862,7 @@ spec:
 kubectl apply -f /tmp/nginx-deploy.yaml
 kubectl rollout status deployment/nginx -n demo
 kubectl get deployment nginx -n demo -o jsonpath='{.spec.strategy}'
+kubectl delete deployment nginx -n demo --ignore-not-found=true
 ```
 
 검증: `maxSurge:1`, `maxUnavailable:0` 이 출력되면 정상.

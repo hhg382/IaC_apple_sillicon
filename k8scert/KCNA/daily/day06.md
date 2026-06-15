@@ -90,14 +90,18 @@ Graduated (졸업) → 성숙 단계
 - **eBPF(extended Berkeley Packet Filter)**: Linux 커널 내에서 샌드박스 프로그램을 실행하는 기술이다. 커널 소스를 수정하거나 모듈을 로드하지 않고도 네트워크·보안·관측성 기능을 커널 레벨에서 고성능으로 구현할 수 있다. Cilium은 eBPF를 활용해 iptables 없이 L3/L4 네트워크 정책을 처리한다.
 - **Raft**: 분산 시스템에서 여러 노드 간 데이터 일관성을 보장하는 합의(Consensus) 알고리즘이다. etcd가 Raft를 사용하여 K8s 클러스터 상태를 복수 노드에 안전하게 복제한다.
 
-### 1.3 주요 CNCF 인큐베이팅 프로젝트
+### 1.3 상태 변경 주의 CNCF 프로젝트
 
-| 프로젝트 | 카테고리 |
-|----------|---------|
-| OpenTelemetry | 관측성 통합 프레임워크 |
-| CRI-O | K8s 전용 컨테이너 런타임 |
-| Crossplane | K8s 기반 클라우드 인프라 관리 |
-| Knative | 서버리스 플랫폼 |
+> 성숙도 기준일: 2026-06-15, 공식 CNCF 프로젝트 페이지 기준. 프로젝트 단계는 시험 시점에 바뀔 수 있으므로 응시 직전에 다시 확인한다.
+
+| 프로젝트 | 현재 단계 | 주요 날짜 | 카테고리 |
+|----------|----------|----------|----------|
+| OpenTelemetry | Graduated | accepted 2019-05-07 → Incubating 2021-08-26 → Graduated 2026-05-11 | 관측성 통합 프레임워크 |
+| CRI-O | Graduated | accepted at Incubating 2019-04-08 → Graduated 2023-07-19 | K8s 전용 컨테이너 런타임 |
+| Kyverno | Graduated | accepted 2020-11-10 → Incubating 2022-07-13 → Graduated 2026-03-16 | K8s 네이티브 정책 엔진 |
+| Falco | Graduated | accepted 2018-10-10 → Incubating 2020-01-08 → Graduated 2024-02-29 | 런타임 보안 탐지 |
+| Crossplane | Incubating | 시험 직전 재확인 | K8s 기반 클라우드 인프라 관리 |
+| Knative | Incubating | 시험 직전 재확인 | 서버리스 플랫폼 |
 
 ### 직접 해보기 — CNCF 성숙도 확인 (5분)
 
@@ -793,7 +797,7 @@ kubectl get pods -n kube-system -l k8s-app=cilium
 kubectl get pods -n istio-system
 ```
 
-**동작 원리:** CNCF Graduated 프로젝트는 보안 감사를 완료하고 대규모 프로덕션에서 검증된 프로젝트이다. tart-infra에서 사용 중인 Prometheus, ArgoCD, Cilium, Istio 모두 Graduated 단계이다.
+**동작 원리:** CNCF Graduated 프로젝트는 보안 감사를 완료하고 대규모 프로덕션에서 검증된 프로젝트이다. tart-infra에서 사용 중인 Prometheus, ArgoCD, Cilium, Istio 모두 2026-06-15 공식 CNCF 프로젝트 페이지 기준 Graduated 단계이다.
 
 ### 실습 2: 서비스 메시(Istio) Control Plane / Data Plane 확인
 

@@ -610,7 +610,7 @@ Istio Sidecar Injection 동작 원리
 |---|---|---|
 | 정책 언어 | Rego (범용 정책 언어) | YAML (Kubernetes 네이티브) |
 | 학습 곡선 | 높음 (Rego 학습 필요) | 낮음 (YAML만 알면 됨) |
-| CNCF 상태 | Graduated (OPA), Sandbox (Gatekeeper) | Graduated |
+| CNCF 상태 | Graduated (OPA), Gatekeeper는 OPA 기반 Kubernetes 통합 프로젝트 | Graduated (2026-03-16, 공식 CNCF 프로젝트 페이지 2026-06-15 확인) |
 | 정책 범위 | Kubernetes 외 환경에서도 사용 가능 | Kubernetes 전용 |
 | 동작 방식 | Validating Webhook | Validating + Mutating + Generate |
 | CRD | ConstraintTemplate, Constraint | ClusterPolicy, Policy |
@@ -1588,7 +1588,7 @@ D) 컨테이너 이미지를 빌드하는 도구이다
 
 **정답: B) Kubernetes CRI를 구현한 경량 컨테이너 런타임으로, OCI 호환 런타임을 사용한다**
 
-CRI-O는 Kubernetes 전용으로 설계된 경량 컨테이너 런타임이다. containerd와 마찬가지로 CRI(Container Runtime Interface)를 구현하며, OCI(Open Container Initiative) 호환 런타임(runc, crun)을 사용하여 실제 컨테이너를 실행한다. containerd가 Docker 생태계에서 분리된 범용 런타임인 반면, CRI-O는 처음부터 Kubernetes만을 위해 설계되어 불필요한 기능이 없다. Red Hat OpenShift에서 기본 런타임으로 사용되지만, 다른 리눅스 배포판에서도 동작한다. CNCF Incubating 프로젝트이다.
+CRI-O는 Kubernetes 전용으로 설계된 경량 컨테이너 런타임이다. containerd와 마찬가지로 CRI(Container Runtime Interface)를 구현하며, OCI(Open Container Initiative) 호환 런타임(runc, crun)을 사용하여 실제 컨테이너를 실행한다. containerd가 Docker 생태계에서 분리된 범용 런타임인 반면, CRI-O는 처음부터 Kubernetes만을 위해 설계되어 불필요한 기능이 없다. Red Hat OpenShift에서 기본 런타임으로 사용되지만, 다른 리눅스 배포판에서도 동작한다. CRI-O는 2019-04-08 CNCF Incubating 단계로 수락되었고 2023-07-19 Graduated가 되었다(공식 CNCF 프로젝트 페이지, 2026-06-15 확인).
 </details>
 
 ---
@@ -1697,7 +1697,7 @@ D) 분산 추적(Distributed Tracing)과 관측성
 
 **정답: C) 컨테이너 이미지 빌드 자동화**
 
-Service Mesh는 마이크로서비스 간 통신을 관리하는 인프라 계층이다. 핵심 기능: (1) 보안 — mTLS로 서비스 간 통신을 자동 암호화하고 인증한다, (2) 트래픽 관리 — 카나리 배포, A/B 테스팅, 트래픽 미러링, 서킷 브레이커, 타임아웃, 재시도, (3) 관측성 — 서비스 간 지연시간, 에러율, 처리량(RED 메트릭)을 자동 수집한다. 이 기능들은 사이드카 프록시(Envoy)가 제공하므로, 애플리케이션 코드를 수정하지 않아도 된다. 대표적인 Service Mesh: Istio(CNCF 외), Linkerd(CNCF Graduated). 이미지 빌드는 CI 도구(Jenkins, GitHub Actions 등)의 영역이다.
+Service Mesh는 마이크로서비스 간 통신을 관리하는 인프라 계층이다. 핵심 기능: (1) 보안 — mTLS로 서비스 간 통신을 자동 암호화하고 인증한다, (2) 트래픽 관리 — 카나리 배포, A/B 테스팅, 트래픽 미러링, 서킷 브레이커, 타임아웃, 재시도, (3) 관측성 — 서비스 간 지연시간, 에러율, 처리량(RED 메트릭)을 자동 수집한다. 이 기능들은 사이드카 프록시(Envoy)가 제공하므로, 애플리케이션 코드를 수정하지 않아도 된다. 대표적인 Service Mesh인 Istio는 2022-09-30 CNCF Incubating으로 수락된 뒤 2023-07-12 Graduated가 되었고, Linkerd도 CNCF Graduated 프로젝트이다. 이미지 빌드는 CI 도구(Jenkins, GitHub Actions 등)의 영역이다.
 </details>
 
 ---
@@ -1767,13 +1767,13 @@ D) Helm
 <details>
 <summary>정답 확인</summary>
 
-**정답: C) Istio** *(해설 작성 기준: 2025-01)*
+**정답: C) Istio** *(해설 확인 기준: 2026-06-15)*
 
-> **시험 직전 CNCF Landscape 재확인 필수**: 이 문제의 정답은 시험 시점의 최신 Graduated 프로젝트 현황에 따라 달라진다. 아래 해설은 2025년 1월 기준이며, 이후 새로운 프로젝트가 Graduated에 도달하면 정답이 바뀔 수 있다.
+> **시험 직전 CNCF Landscape 재확인 필수**: 이 문제의 정답은 시험 시점의 최신 Graduated 프로젝트 현황에 따라 달라진다. 아래 해설은 공식 CNCF 프로젝트 페이지를 2026-06-15에 확인한 기준이며, 이후 새로운 프로젝트가 Graduated에 도달하면 정답이 바뀔 수 있다.
 
-Istio는 2023년 3월 CNCF Graduated를 달성하였다. Kubernetes(2018 Graduated), Prometheus(2018 Graduated), Helm(2020 Graduated)은 더 이른 시기에 Graduated에 도달한 프로젝트이다. Istio는 2022년 9월 CNCF에 기부(Incubating)된 후 약 6개월 만에 Graduated 단계로 이동하였다. 이는 이미 커뮤니티와 프로덕션 채택이 충분히 성숙해 있었기 때문이다.
+Istio는 2022-09-30 CNCF에 Incubating 단계로 수락되었고 2023-07-12 Graduated를 달성하였다. Kubernetes(2018 Graduated), Prometheus(2018 Graduated), Helm(2020 Graduated)은 더 이른 시기에 Graduated에 도달한 프로젝트이다. 이는 Istio가 CNCF 수락 이전부터 이미 커뮤니티와 프로덕션 채택이 충분히 성숙해 있었기 때문이다.
 
-주요 CNCF Graduated 프로젝트: Kubernetes, Prometheus, Envoy, CoreDNS, containerd, Fluentd, Jaeger, Vitess, Argo, Flux, Helm, Cilium, Argo, Istio, Kyverno, OpenTelemetry(2024년 Graduated) 등. CNCF Landscape(https://landscape.cncf.io)에서 최신 성숙도 단계를 반드시 확인한다. 시험 시점에 따라 프로젝트 성숙도가 변경될 수 있으므로, 시험 직전에 현황을 재확인하는 것이 중요하다.
+주요 CNCF Graduated 프로젝트(2026-06-15 확인): Kubernetes, Prometheus, Envoy, CoreDNS, containerd, CRI-O(2023-07-19), Fluentd, Jaeger, Vitess, Argo(2022-12-06), Flux(2022-11-30), Helm, Cilium, Istio(2023-07-12), Falco(2024-02-29), Kyverno(2026-03-16), OpenTelemetry(2026-05-11) 등. CNCF Landscape(https://landscape.cncf.io)에서 최신 성숙도 단계를 반드시 확인한다. 시험 시점에 따라 프로젝트 성숙도가 변경될 수 있으므로, 시험 직전에 현황을 재확인하는 것이 중요하다.
 </details>
 
 ---
@@ -1847,7 +1847,7 @@ D) 서비스 메시의 데이터 플레인이다
 
 **정답: B) 마이크로서비스 환경에서 분산 추적(Distributed Tracing)을 제공하는 CNCF Graduated 프로젝트이다**
 
-Jaeger(예거)는 Uber에서 개발한 분산 추적 시스템으로, CNCF Graduated 프로젝트이다. 마이크로서비스 환경에서 하나의 요청이 여러 서비스를 거치면서 발생하는 지연시간을 추적(trace)한다. 각 서비스에서의 처리 시간(span)을 수집하여, 전체 요청 경로를 시각화한다. 이를 통해 병목 지점을 식별할 수 있다. 관측성의 3대 축(Three Pillars of Observability): 메트릭(Prometheus), 로그(Loki), 추적(Jaeger/Tempo). OpenTelemetry(CNCF Graduated, 2024년)는 이 세 가지 데이터를 통합적으로 수집하는 표준 프레임워크이다. Grafana Tempo는 Jaeger의 대안으로, 오브젝트 스토리지에 trace를 저장하여 운영 비용을 줄인다.
+Jaeger(예거)는 Uber에서 개발한 분산 추적 시스템으로, CNCF Graduated 프로젝트이다. 마이크로서비스 환경에서 하나의 요청이 여러 서비스를 거치면서 발생하는 지연시간을 추적(trace)한다. 각 서비스에서의 처리 시간(span)을 수집하여, 전체 요청 경로를 시각화한다. 이를 통해 병목 지점을 식별할 수 있다. 관측성의 3대 축(Three Pillars of Observability): 메트릭(Prometheus), 로그(Loki), 추적(Jaeger/Tempo). OpenTelemetry(CNCF Graduated, 2026-05-11)는 이 세 가지 데이터를 통합적으로 수집하는 표준 프레임워크이다. Grafana Tempo는 Jaeger의 대안으로, 오브젝트 스토리지에 trace를 저장하여 운영 비용을 줄인다.
 </details>
 
 ---
@@ -2199,7 +2199,7 @@ D) 둘 다 오직 runc만 하위 런타임으로 사용할 수 있다
 
 **정답: B) 둘 다 CRI를 구현한 OCI 호환 컨테이너 런타임이다**
 
-containerd(CNCF Graduated)와 CRI-O(CNCF Incubating)는 모두 kubelet과 CRI(gRPC) 프로토콜로 통신하며, OCI(Open Container Initiative) 호환 런타임(runc, crun, gVisor의 runsc, Kata의 kata-runtime)을 하위 런타임으로 사용한다. 차이점: containerd는 Docker에서 분리된 범용 런타임으로, Docker CLI와도 호환되고 Kubernetes 외의 환경에서도 사용 가능하다. CRI-O는 Kubernetes 전용으로 설계되어, 불필요한 기능이 없고 코드가 간결하다. 둘 다 이미지 빌드 기능은 포함하지 않는다(이미지 빌드는 Buildah, kaniko, BuildKit 등이 담당).
+containerd(CNCF Graduated)와 CRI-O(CNCF Graduated, 2023-07-19)는 모두 kubelet과 CRI(gRPC) 프로토콜로 통신하며, OCI(Open Container Initiative) 호환 런타임(runc, crun, gVisor의 runsc, Kata의 kata-runtime)을 하위 런타임으로 사용한다. 차이점: containerd는 Docker에서 분리된 범용 런타임으로, Docker CLI와도 호환되고 Kubernetes 외의 환경에서도 사용 가능하다. CRI-O는 Kubernetes 전용으로 설계되어, 불필요한 기능이 없고 코드가 간결하다. 둘 다 이미지 빌드 기능은 포함하지 않는다(이미지 빌드는 Buildah, kaniko, BuildKit 등이 담당).
 </details>
 
 ---
@@ -2359,11 +2359,11 @@ D) 컨테이너 로그만 관리하는 도구이다
 <details>
 <summary>정답 확인</summary>
 
-**정답: B) 메트릭, 로그, 추적(trace)을 통합적으로 수집하는 관측성 프레임워크이며 CNCF Graduated 프로젝트이다** *(해설 작성 기준: 2025-01)*
+**정답: B) 메트릭, 로그, 추적(trace)을 통합적으로 수집하는 관측성 프레임워크이며 CNCF Graduated 프로젝트이다** *(해설 확인 기준: 2026-06-15)*
 
-> **시험 직전 CNCF Landscape 재확인 필수**: OpenTelemetry의 Graduated 달성 연도 등 성숙도 관련 사실은 시험 시점에 따라 달라질 수 있다. 아래 해설은 2025년 1월 기준이다.
+> **시험 직전 CNCF Landscape 재확인 필수**: OpenTelemetry의 Graduated 달성일 등 성숙도 관련 사실은 시험 시점에 따라 달라질 수 있다. 아래 해설은 공식 CNCF 프로젝트 페이지를 2026-06-15에 확인한 기준이다.
 
-OpenTelemetry(OTel)는 OpenTracing과 OpenCensus가 합쳐져 탄생한 관측성 표준 프레임워크로, 2024년 CNCF Graduated를 달성하였다. 관측성의 세 축(메트릭, 로그, 추적)을 단일 SDK와 Collector로 통합하여 수집한다. 벤더 중립적이어서, 수집된 데이터를 Prometheus, Jaeger, Grafana, Datadog 등 다양한 백엔드로 전송할 수 있다. OTel Collector는 수집(receive), 처리(process), 내보내기(export) 파이프라인으로 구성된다. 각 언어(Java, Python, Go, JavaScript 등)에 대한 SDK를 제공하여, 애플리케이션에 계측(instrumentation)을 추가할 수 있다. CNCF Landscape에서 최신 상태 확인을 권장한다.
+OpenTelemetry(OTel)는 OpenTracing과 OpenCensus가 합쳐져 탄생한 관측성 표준 프레임워크로, 2019-05-07 CNCF에 accepted, 2021-08-26 Incubating, 2026-05-11 Graduated 단계를 거쳤다. 관측성의 세 축(메트릭, 로그, 추적)을 단일 SDK와 Collector로 통합하여 수집한다. 벤더 중립적이어서, 수집된 데이터를 Prometheus, Jaeger, Grafana, Datadog 등 다양한 백엔드로 전송할 수 있다. OTel Collector는 수집(receive), 처리(process), 내보내기(export) 파이프라인으로 구성된다. 각 언어(Java, Python, Go, JavaScript 등)에 대한 SDK를 제공하여, 애플리케이션에 계측(instrumentation)을 추가할 수 있다. CNCF Landscape에서 최신 상태 확인을 권장한다.
 </details>
 
 ---
@@ -2399,7 +2399,7 @@ D) Kubernetes 클러스터 모니터링 도구이다
 
 **정답: B) YAML 기반의 Kubernetes 네이티브 정책 엔진으로, OPA/Gatekeeper의 대안이며 CNCF Graduated 프로젝트이다**
 
-Kyverno는 CNCF Graduated 프로젝트(2023년 11월)로, Kubernetes 네이티브 정책 엔진이다. OPA/Gatekeeper가 Rego라는 별도 언어로 정책을 작성하는 반면, Kyverno는 Kubernetes YAML과 유사한 형식으로 정책을 작성하여 학습 곡선이 낮다. 기능: (1) Validate — 리소스 생성/수정 시 검증(예: latest 태그 금지), (2) Mutate — 리소스에 기본값 주입(예: 리소스 limits 자동 추가), (3) Generate — 다른 리소스 자동 생성(예: 네임스페이스 생성 시 NetworkPolicy 자동 생성), (4) Verify Images — 이미지 서명 검증(Cosign/Notary). Kubernetes Admission Webhook으로 동작한다. CNCF Landscape에서 최신 상태 확인을 권장한다.
+Kyverno는 Kubernetes 네이티브 정책 엔진이며, 2020-11-10 CNCF에 accepted, 2022-07-13 Incubating, 2026-03-16 Graduated 단계를 거쳤다(공식 CNCF 프로젝트 페이지, 2026-06-15 확인). OPA/Gatekeeper가 Rego라는 별도 언어로 정책을 작성하는 반면, Kyverno는 Kubernetes YAML과 유사한 형식으로 정책을 작성하여 학습 곡선이 낮다. 기능: (1) Validate — 리소스 생성/수정 시 검증(예: latest 태그 금지), (2) Mutate — 리소스에 기본값 주입(예: 리소스 limits 자동 추가), (3) Generate — 다른 리소스 자동 생성(예: 네임스페이스 생성 시 NetworkPolicy 자동 생성), (4) Verify Images — 이미지 서명 검증(Cosign/Notary). Kubernetes Admission Webhook으로 동작한다. CNCF Landscape에서 최신 상태 확인을 권장한다.
 </details>
 
 ---

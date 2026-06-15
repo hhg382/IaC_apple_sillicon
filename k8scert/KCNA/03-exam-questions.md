@@ -985,7 +985,7 @@ kubectl exec <pod-name> -- ip addr      # NET 네임스페이스: Pod IP 출력
 컨테이너 런타임(runc)이 컨테이너를 생성할 때 `clone()` 시스템 콜에 `CLONE_NEWPID | CLONE_NEWNET | CLONE_NEWNS | CLONE_NEWIPC | CLONE_NEWUTS` 등의 플래그를 전달하여 새로운 네임스페이스를 생성한다. PID 네임스페이스 안에서 컨테이너의 첫 번째 프로세스는 PID 1이 되고, 호스트의 다른 프로세스를 볼 수 없다. NET 네임스페이스는 독립된 네트워크 스택(인터페이스, 라우팅 테이블, iptables)을 제공한다. cgroups와 결합하여 namespace는 "무엇을 볼 수 있는가"를, cgroups는 "얼마나 사용할 수 있는가"를 제어한다.
 
 **CNCF 생태계 맥락:**
-Linux namespace와 cgroups는 모든 컨테이너 기술의 기반이다. containerd(CNCF 졸업)와 CRI-O(CNCF 인큐베이팅)는 내부적으로 runc를 사용하여 이 커널 기능을 활용한다. gVisor(Google)는 사용자 공간에서 별도의 커널을 실행하여 더 강한 격리를 제공하고, Kata Containers는 경량 VM을 사용하여 하드웨어 수준 격리를 제공한다. Falco(CNCF 인큐베이팅)는 커널 수준 시스템 콜을 모니터링하여 컨테이너 런타임 보안을 강화한다.
+Linux namespace와 cgroups는 모든 컨테이너 기술의 기반이다. containerd(CNCF 졸업)와 CRI-O(CNCF Graduated, 2023-07-19)는 내부적으로 runc를 사용하여 이 커널 기능을 활용한다. gVisor(Google)는 사용자 공간에서 별도의 커널을 실행하여 더 강한 격리를 제공하고, Kata Containers는 경량 VM을 사용하여 하드웨어 수준 격리를 제공한다. Falco(CNCF Graduated, 2024-02-29)는 커널 수준 시스템 콜을 모니터링하여 컨테이너 런타임 보안을 강화한다.
 
 **등장 배경:**
 VM은 하드웨어 가상화로 완전한 격리를 제공하지만 무겁고 느리다. 리눅스 커널의 namespace(2002년 도입)와 cgroups(2006년 도입)는 OS 수준에서 프로세스를 격리하고 리소스를 제한하는 경량 메커니즘이다. Docker(2013년)가 이 커널 기능을 조합하여 사용하기 쉬운 컨테이너 도구로 만들었고, 이것이 현재 컨테이너 생태계의 기반이 되었다.
@@ -1031,7 +1031,7 @@ crane manifest nginx:latest | jq '.mediaType'
 OCI Runtime Spec에 따르면, 컨테이너는 "파일시스템 번들"과 "config.json"으로 구성된다. config.json에는 실행할 프로세스, 환경 변수, namespace, cgroups 설정이 포함된다. runc가 이 config.json을 읽고 `clone()` 시스템 콜로 격리된 프로세스를 생성한다. OCI Image Spec은 이미지를 레이어 기반으로 정의하여, 공통 레이어를 여러 이미지가 공유할 수 있게 한다. Distribution Spec은 /v2/<name>/manifests/<reference> 같은 REST API 경로를 정의한다.
 
 **CNCF 생태계 맥락:**
-OCI는 Linux Foundation 산하 프로젝트로, CNCF와 긴밀히 협력한다. CNCF 졸업 프로젝트인 containerd와 인큐베이팅 프로젝트인 CRI-O 모두 OCI 사양을 준수한다. Harbor(CNCF 졸업)는 OCI Distribution Spec을 구현하는 레지스트리이다. ORAS(OCI Registry As Storage)는 OCI 레지스트리에 컨테이너 이미지 외에 Helm Chart, WASM 모듈 등 임의의 아티팩트를 저장하는 프로젝트이다.
+OCI는 Linux Foundation 산하 프로젝트로, CNCF와 긴밀히 협력한다. CNCF Graduated 프로젝트인 containerd와 CRI-O 모두 OCI 사양을 준수한다. CRI-O는 2019-04-08 Incubating 단계로 수락되었고 2023-07-19 Graduated가 되었다(공식 CNCF 프로젝트 페이지, 2026-06-15 확인). Harbor(CNCF 졸업)는 OCI Distribution Spec을 구현하는 레지스트리이다. ORAS(OCI Registry As Storage)는 OCI 레지스트리에 컨테이너 이미지 외에 Helm Chart, WASM 모듈 등 임의의 아티팩트를 저장하는 프로젝트이다.
 
 **등장 배경:**
 Docker가 사실상 표준이었던 시절, 컨테이너 이미지와 런타임 형식이 Docker에 종속되어 있었다. 벤더 독립적인 표준이 없으면 생태계 발전이 제한된다. OCI는 2015년 Docker, Google, CoreOS, Red Hat 등이 참여하여 설립되었으며, 컨테이너 런타임과 이미지의 개방형 표준을 정의하여 다양한 구현체 간 호환성을 보장한다. 오케스트레이션은 OCI의 범위가 아니며 Kubernetes가 담당하는 영역이다.
@@ -1072,14 +1072,14 @@ crictl info | head -5
 
 **오답 분석:**
 - A) Docker를 직접 컨테이너 런타임으로 사용할 수 있다: v1.24부터 dockershim이 제거되어 불가하다. Mirantis가 외부 프로젝트 cri-dockerd를 제공하여 Docker를 CRI 호환으로 사용할 수 있지만, 이는 공식 Kubernetes가 아닌 별도 어댑터이다.
-- C) containerd와 CRI-O 모두 사용할 수 없다: 정반대이다. containerd(CNCF 졸업)와 CRI-O(CNCF 인큐베이팅)가 v1.24 이후 주요 CRI 호환 런타임이다.
+- C) containerd와 CRI-O 모두 사용할 수 없다: 정반대이다. containerd(CNCF 졸업)와 CRI-O(CNCF Graduated, 2023-07-19)가 v1.24 이후 주요 CRI 호환 런타임이다.
 - D) Docker만 유일하게 지원되는 런타임이다: 정반대이다. Docker(dockershim)가 제거된 것이다.
 
 **내부 동작 원리:**
 v1.24 이전에 kubelet은 내장된 dockershim을 통해 Docker Engine과 통신했다. 호출 흐름은 kubelet → dockershim → Docker Engine → containerd → runc였다. dockershim 제거 후에는 kubelet → CRI → containerd(또는 CRI-O) → runc로 단순화되었다. Docker Engine이라는 중간 계층이 제거되어 오버헤드가 줄었다. Docker로 빌드한 이미지는 OCI Image Spec을 준수하므로 containerd/CRI-O에서 그대로 실행된다.
 
 **CNCF 생태계 맥락:**
-containerd는 Docker에서 분리된 CNCF 졸업 프로젝트이다. CRI-O는 Kubernetes 전용으로 설계된 CNCF 인큐베이팅 프로젝트이다. 이미지 빌드 시에는 Docker 없이도 Buildah, kaniko, BuildKit 등을 사용할 수 있다. Podman은 Docker CLI 호환 도구로, 데몬 없이(daemonless) 컨테이너를 관리한다.
+containerd는 Docker에서 분리된 CNCF 졸업 프로젝트이다. CRI-O는 Kubernetes 전용으로 설계된 CNCF Graduated 프로젝트이다. 이미지 빌드 시에는 Docker 없이도 Buildah, kaniko, BuildKit 등을 사용할 수 있다. Podman은 Docker CLI 호환 도구로, 데몬 없이(daemonless) 컨테이너를 관리한다.
 
 **등장 배경:**
 Docker는 컨테이너 대중화에 기여했지만, Kubernetes 런타임으로 사용하기에는 불필요한 기능(Docker CLI, Docker Compose, swarm 등)이 많았다. kubelet → Docker → containerd → runc라는 긴 호출 체인은 성능 오버헤드와 디버깅 복잡도를 높였다. CRI(Container Runtime Interface) 표준을 통해 kubelet이 containerd/CRI-O와 직접 통신하게 하고, Docker 의존성을 제거하는 것이 목표였다. dockershim은 Kubernetes 코어 코드에 Docker 전용 로직이 포함되는 유지보수 부담도 있었다.
@@ -1130,7 +1130,7 @@ crictl images
 CRI는 protobuf로 정의된 gRPC 서비스이다. RuntimeService는 `RunPodSandbox()`, `CreateContainer()`, `StartContainer()`, `StopContainer()`, `RemoveContainer()` 등의 RPC를 정의한다. kubelet이 Pod를 실행할 때의 호출 순서는: (1) `RunPodSandbox()`로 Pod의 네트워크 네임스페이스 생성 (2) `CreateContainer()`로 컨테이너 생성 (3) `StartContainer()`로 컨테이너 시작이다. ImageService는 `PullImage()`, `ListImages()`, `RemoveImage()` 등을 제공한다.
 
 **CNCF 생태계 맥락:**
-CRI는 Kubernetes SIG-Node에서 정의하고 관리한다. CRI 호환 런타임으로는 containerd(CNCF 졸업), CRI-O(CNCF 인큐베이팅)가 대표적이다. Kubernetes의 3대 플러그인 인터페이스인 CRI(런타임), CNI(네트워크), CSI(스토리지)는 각각 독립적인 표준으로, CNCF 생태계의 다양한 구현체가 이 인터페이스를 통해 Kubernetes와 통합된다.
+CRI는 Kubernetes SIG-Node에서 정의하고 관리한다. CRI 호환 런타임으로는 containerd(CNCF 졸업), CRI-O(CNCF Graduated)가 대표적이다. Kubernetes의 3대 플러그인 인터페이스인 CRI(런타임), CNI(네트워크), CSI(스토리지)는 각각 독립적인 표준으로, CNCF 생태계의 다양한 구현체가 이 인터페이스를 통해 Kubernetes와 통합된다.
 
 **등장 배경:**
 초기 Kubernetes는 Docker에 직접 의존했다. 다른 런타임(rkt 등)을 지원하려면 kubelet 코드에 런타임별 로직을 추가해야 했다. CRI는 이 문제를 해결하기 위해 v1.5에서 도입된 표준 인터페이스이다. 런타임 구현체가 CRI만 준수하면 kubelet 코드 변경 없이 사용할 수 있어, 런타임 생태계의 혁신을 촉진한다.
@@ -1403,7 +1403,7 @@ D) Graduated -> Incubating -> Sandbox
 
 **정답: C) Sandbox -> Incubating -> Graduated ✅**
 
-CNCF 프로젝트의 성숙도는 Sandbox(초기 실험 단계) -> Incubating(성장 단계, 프로덕션 사용 사례 존재) -> Graduated(성숙 단계, 광범위 채택 및 프로덕션 검증)의 순서로 발전한다. Graduated 프로젝트는 보안 감사를 완료해야 하며, Kubernetes, Prometheus, Helm, etcd 등이 대표적이다.
+CNCF 프로젝트의 성숙도는 Sandbox(초기 실험 단계) -> Incubating(성장 단계, 프로덕션 사용 사례 존재) -> Graduated(성숙 단계, 광범위 채택 및 프로덕션 검증)의 순서로 발전한다. Graduated 프로젝트는 보안 감사를 완료해야 하며, Kubernetes, Prometheus, Helm, etcd 등이 대표적이다. 성숙도 예시는 공식 CNCF 프로젝트 페이지 기준이며, 이 문항의 시간 민감 정보는 2026-06-15에 확인한 값이다.
 
 **검증:**
 ```bash
@@ -1415,7 +1415,7 @@ CNCF 프로젝트의 성숙도는 Sandbox(초기 실험 단계) -> Incubating(�
 # Kubernetes 클러스터에서 사용 중인 CNCF 졸업 프로젝트 확인
 kubectl get pods -A -o jsonpath='{range .items[*]}{.spec.containers[*].image}{"\n"}{end}' | sort -u
 ```
-> **검증 의도 — 성숙도 단계 자체는 클러스터로 검증할 수 없는 개념이다:** Sandbox/Incubating/Graduated 구분은 CNCF TOC가 부여하는 거버넌스 등급이므로 `kubectl`로 확인할 수 없고, 공식 출처(https://www.cncf.io/projects/ , https://landscape.cncf.io/)에서만 확인한다. 위 `kubectl get pods -A`는 그 대신 "지금 실제로 돌고 있는 이미지 중 어느 것이 어느 성숙도 단계의 CNCF 프로젝트인지" 식별하는 연습이다. 예를 들어 platform 클러스터에서 관찰되는 이미지 중 `etcd`·`coredns`·`prometheus`·`cilium`·`fluentd`는 Graduated, `argocd`는 Graduated, `dragonfly`·`buildpacks`는 Incubating에 해당한다. CNI인 cilium 등은 모든 클러스터에서 Running으로 보인다(`--kubeconfig kubeconfig/platform.yaml`).
+> **검증 의도 — 성숙도 단계 자체는 클러스터로 검증할 수 없는 개념이다:** Sandbox/Incubating/Graduated 구분은 CNCF TOC가 부여하는 거버넌스 등급이므로 `kubectl`로 확인할 수 없고, 공식 출처(https://www.cncf.io/projects/ , https://landscape.cncf.io/)에서만 확인한다. 위 `kubectl get pods -A`는 그 대신 "지금 실제로 돌고 있는 이미지 중 어느 것이 어느 성숙도 단계의 CNCF 프로젝트인지" 식별하는 연습이다. 예를 들어 platform 클러스터에서 관찰되는 이미지 중 `etcd`·`coredns`·`prometheus`·`cilium`·`fluentd`는 Graduated, `argocd`도 Graduated, `dragonfly`·`buildpacks`는 Incubating에 해당한다. CNI인 cilium 등은 모든 클러스터에서 Running으로 보인다(`--kubeconfig kubeconfig/platform.yaml`).
 > **참조 — Prometheus/Grafana 모니터링(platform 상주, daily day07 참조):** 대표적 CNCF 프로젝트 성숙도 예시 ...
 
 **오답 분석:**
@@ -1427,7 +1427,7 @@ kubectl get pods -A -o jsonpath='{range .items[*]}{.spec.containers[*].image}{"\
 CNCF TOC(Technical Oversight Committee)가 프로젝트의 단계 전환(promotion)을 심의한다. Sandbox 진입에는 TOC 스폰서 2명이 필요하다. Incubating 전환에는 프로덕션 사용 사례, 건전한 기여자 커뮤니티, 보안 프로세스가 요구된다. Graduated 전환에는 독립적인 보안 감사 완료, 2개 이상의 프로덕션 사용자 사례, CII Best Practices 배지 취득, 다양한 기여자 생태계 등이 요구된다. 각 단계마다 CNCF의 마케팅, 인프라, 거버넌스 지원 수준이 다르다.
 
 **CNCF 생태계 맥락:**
-CNCF는 Linux Foundation 산하 조직으로, Cloud Native 생태계의 핵심 거버넌스 역할을 한다. 2024년 기준 180개 이상의 프로젝트를 호스팅한다. CNCF Landscape(landscape.cncf.io)는 Cloud Native 생태계의 전체 지도를 제공하며, 프로젝트 선택 시 참고 자료로 활용된다. KCNA 시험에서는 주요 프로젝트의 성숙도 단계와 역할을 이해하는 것이 중요하다.
+CNCF는 Linux Foundation 산하 조직으로, Cloud Native 생태계의 핵심 거버넌스 역할을 한다. CNCF Landscape(landscape.cncf.io)는 Cloud Native 생태계의 전체 지도를 제공하며, 프로젝트 선택 시 참고 자료로 활용된다. KCNA 시험에서는 주요 프로젝트의 성숙도 단계와 역할을 이해하는 것이 중요하며, 응시 직전에는 공식 프로젝트 페이지에서 최신 단계를 다시 확인해야 한다.
 
 **등장 배경:**
 오픈소스 프로젝트는 성숙도가 천차만별이다. 기업이 프로덕션에 도입할 때 프로젝트의 안정성, 커뮤니티 활성화도, 보안 수준을 판단하기 어렵다. CNCF의 3단계 성숙도 모델은 프로젝트의 품질과 안정성에 대한 객관적 기준을 제공하여, 조직이 기술 선택 시 위험을 평가할 수 있게 한다.
@@ -1737,7 +1737,7 @@ kubectl port-forward svc/jaeger-query 16686:16686
 세 기둥은 서로 보완적이다. 메트릭(Metrics)은 시계열 데이터로 시스템의 전반적 상태를 파악한다(예: CPU 사용률 90%). 메트릭이 이상을 감지하면 로그(Logs)로 개별 이벤트를 확인한다(예: OOM 에러 발생). 특정 요청의 전체 흐름을 추적하려면 트레이스(Traces)를 사용한다(예: 요청이 API → 인증 → DB → 응답으로 진행되며 DB 쿼리에서 병목 발생). 트레이스는 span으로 구성되며, 각 span은 하나의 작업 단위를 나타낸다.
 
 **CNCF 생태계 맥락:**
-각 기둥별 대표적 CNCF 프로젝트: 메트릭은 Prometheus(졸업), 로그는 Fluentd(졸업), 트레이스는 Jaeger(졸업)이다. OpenTelemetry(CNCF 졸업, 2023년 11월)는 세 기둥 모두의 데이터를 통합적으로 수집하는 프레임워크이다. Grafana(오픈소스)는 Loki(로그), Tempo(트레이스), Mimir(메트릭)로 세 기둥을 하나의 플랫폼에서 제공한다. Thanos(CNCF 인큐베이팅)는 Prometheus의 장기 스토리지를 제공한다.
+각 기둥별 대표적 CNCF 프로젝트: 메트릭은 Prometheus(졸업), 로그는 Fluentd(졸업), 트레이스는 Jaeger(졸업)이다. OpenTelemetry(CNCF Graduated, 2026-05-11)는 세 기둥 모두의 데이터를 통합적으로 수집하는 프레임워크이다(공식 CNCF 프로젝트 페이지, 2026-06-15 확인). Grafana(오픈소스)는 Loki(로그), Tempo(트레이스), Mimir(메트릭)로 세 기둥을 하나의 플랫폼에서 제공한다. Thanos(CNCF 인큐베이팅)는 Prometheus의 장기 스토리지를 제공한다.
 
 **등장 배경:**
 모놀리식 아키텍처에서는 하나의 서버 로그만 확인하면 문제를 파악할 수 있었다. 마이크로서비스와 분산 시스템에서는 수십~수백 개의 서비스가 상호작용하므로, 단일 데이터 소스만으로는 시스템 상태를 이해할 수 없다. 관측성(Observability)은 "시스템의 외부 출력만으로 내부 상태를 이해할 수 있는 능력"으로, 메트릭/로그/트레이스 세 기둥을 종합적으로 활용하여 복잡한 분산 시스템의 문제를 진단한다.
@@ -1806,7 +1806,7 @@ D) CNCF 졸업(Graduated) 프로젝트이다
 
 **정답: C) 특정 벤더에 종속된 모니터링 솔루션이다 ✅**
 
-OpenTelemetry(OTel)는 벤더 중립적(vendor-neutral)인 관측성 프레임워크이다. 특정 벤더에 종속되지 않으며, 수집한 텔레메트리 데이터를 Jaeger, Prometheus, Datadog, New Relic 등 다양한 백엔드로 전송할 수 있다. OpenTracing과 OpenCensus의 합병으로 탄생하였으며, 2023년 11월 CNCF 졸업(Graduated) 프로젝트가 되었다(졸업은 CNCF 성숙도 등급 중 최고 단계로, 프로덕션 검증·거버넌스·다수 채택 기준을 충족했음을 뜻한다).
+OpenTelemetry(OTel)는 벤더 중립적(vendor-neutral)인 관측성 프레임워크이다. 특정 벤더에 종속되지 않으며, 수집한 텔레메트리 데이터를 Jaeger, Prometheus, Datadog, New Relic 등 다양한 백엔드로 전송할 수 있다. OpenTracing과 OpenCensus의 합병으로 탄생하였으며, 2019-05-07 CNCF에 accepted, 2021-08-26 Incubating, 2026-05-11 Graduated 단계가 되었다(공식 CNCF 프로젝트 페이지, 2026-06-15 확인).
 
 **검증:**
 ```bash
@@ -1824,7 +1824,7 @@ kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{": "}{.metadata.
 **오답 분석:**
 - A) OpenTracing과 OpenCensus가 합병하여 탄생하였다: 맞는 설명이다. 2019년에 두 프로젝트가 합병되었다. OpenTracing(CNCF)은 분산 트레이싱 API 표준, OpenCensus(Google)는 메트릭+트레이스 라이브러리였다.
 - B) 메트릭, 로그, 트레이스를 위한 통합 프레임워크이다: 맞는 설명이다. OTel은 관측성의 세 기둥(메트릭, 로그, 트레이스) 모두에 대한 API, SDK, 수집기를 통합적으로 제공한다.
-- D) CNCF 졸업(Graduated) 프로젝트이다: 맞는 설명이다. 오랫동안 인큐베이팅 단계에 있다가 2023년 11월 졸업했으며, CNCF에서 Kubernetes 다음으로 활발한(커밋·기여자 수 기준) 프로젝트 중 하나이다.
+- D) CNCF 졸업(Graduated) 프로젝트이다: 맞는 설명이다. OpenTelemetry는 오랫동안 인큐베이팅 단계에 있다가 2026-05-11 Graduated가 되었으며, 성숙도는 시험 직전 공식 CNCF 프로젝트 페이지에서 재확인해야 한다.
 
 **내부 동작 원리:**
 OpenTelemetry는 세 가지 핵심 컴포넌트로 구성된다. (1) API: 텔레메트리 데이터를 생성하는 인터페이스(언어별 SDK 제공: Java, Go, Python, JS 등). (2) SDK: API의 구현체로, 데이터를 처리하고 export한다. (3) Collector: 텔레메트리 데이터를 수신(Receiver), 처리(Processor), 전송(Exporter)하는 에이전트/게이트웨이. OTLP(OpenTelemetry Protocol)는 텔레메트리 데이터 전송을 위한 표준 프로토콜로, gRPC와 HTTP를 지원한다.
