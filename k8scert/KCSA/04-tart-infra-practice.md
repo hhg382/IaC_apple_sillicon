@@ -129,15 +129,14 @@ _그림 1. 4C 보안 모델의 계층 포함 관계._
 
 #### 실습 전 환경 변수 설정
 
-이 Lab의 모든 명령에서 `<dev-master-ip>`는 실제 VM IP로 치환해야 한다. 매번 수동으로 치환하는 대신 아래 명령으로 환경 변수를 설정하면 편리하다.
+SSH 접속은 저장소 표준 VM 별칭을 우선 사용한다. IP가 필요한 `curl` 테스트만 템플릿 변수로 둔다. 아래 값 조회는 실습자가 macOS 호스트에서 실행하는 템플릿이며, 이 정적 교정 작업에서는 실행하지 않았다.
 
 ```bash
-export MASTER_IP=$(tart ip dev-master)
-export WORKER1_IP=$(tart ip dev-worker1)
-echo "dev-master: $MASTER_IP, dev-worker1: $WORKER1_IP"
+MASTER_IP="$(tart ip dev-master)"
+WORKER1_IP="$(tart ip dev-worker1)"
 ```
 
-이후 명령은 `ssh admin@$MASTER_IP ...` 또는 SSH 별칭 `ssh dev-master ...` 형식으로 실행한다. SSH 별칭이 설정되어 있으면 별칭 방식이 더 간결하다.
+이후 노드 내부 명령은 `ssh dev-master ...`처럼 VM 별칭으로 실행한다. `MASTER_IP`와 `WORKER1_IP`는 HTTP/TLS 포트 접근 테스트처럼 IP 자체가 필요한 경우에만 사용한다.
 
 #### 실습 단계
 
@@ -918,7 +917,7 @@ ssh dev-master 'sudo crictl logs $(sudo crictl ps --name kube-apiserver -q 2>/de
 
 ```bash
 # anonymous-auth가 true여도 RBAC가 접근을 제한하는지 확인
-curl -k https://<dev-master-ip>:6443/api/v1/namespaces --max-time 5 2>/dev/null | python3 -m json.tool 2>/dev/null | head -10
+curl -k "https://${MASTER_IP}:6443/api/v1/namespaces" --max-time 5 2>/dev/null | python3 -m json.tool 2>/dev/null | head -10
 ```
 
 > **예시(참조) — {:** KCSA 보안 개념/점검 기대 출력(설정/도구/환경 의존). 재현 가능 핵심은 KCSA daily 및 본 캡처 참고.
@@ -1228,7 +1227,7 @@ kubelet 보안의 발전 과정:
 
 ```bash
 # 인증 없이 kubelet API 접근 테스트
-curl -k https://<dev-master-ip>:10250/pods --max-time 5 2>/dev/null
+curl -k "https://${MASTER_IP}:10250/pods" --max-time 5 2>/dev/null
 ```
 
 > **예시(참조) — Unauthorized:** KCSA 보안 개념/점검 기대 출력(설정/도구/환경 의존). 재현 가능 핵심은 KCSA daily 및 본 캡처 참고.
@@ -1246,7 +1245,7 @@ ssh dev-master 'sudo cat /var/lib/kubelet/config.yaml | grep -A2 "anonymous"'
 
 ```bash
 # readOnlyPort 접근 테스트 (기본 10255)
-curl -s http://<dev-master-ip>:10255/pods --max-time 3 2>/dev/null | head -5
+curl -s "http://${MASTER_IP}:10255/pods" --max-time 3 2>/dev/null | head -5
 ```
 
 > **예시(참조) — readOnlyPort: 0 이면 연결 거부됨 (정상):** KCSA 보안 개념/점검 기대 출력(설정/도구/환경 의존). 재현 가능 핵심은 KCSA daily 및 본 캡처 참고.
@@ -5467,9 +5466,9 @@ kubectl get events -n demo --sort-by='.lastTimestamp'        # 이벤트 확인 
 kubectl logs <pod> -n demo --previous                        # 이전 컨테이너 로그 (크래시 분석)
 
 # === 노드 보안 ===
-ssh admin@<node-ip> 'sudo cat /etc/kubernetes/manifests/kube-apiserver.yaml'  # API Server 설정
-ssh admin@<node-ip> 'sudo cat /var/lib/kubelet/config.yaml'                   # kubelet 설정
-ssh admin@<node-ip> 'sudo ls -la /etc/kubernetes/pki/'                        # PKI 인증서 목록
+ssh dev-master 'sudo cat /etc/kubernetes/manifests/kube-apiserver.yaml'  # API Server 설정
+ssh dev-master 'sudo cat /var/lib/kubelet/config.yaml'                   # kubelet 설정
+ssh dev-master 'sudo ls -la /etc/kubernetes/pki/'                        # PKI 인증서 목록
 ```
 
 ---

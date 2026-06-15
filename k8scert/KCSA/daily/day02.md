@@ -897,3 +897,37 @@ kubectl get ciliumnetworkpolicies -n demo -o custom-columns=NAME:.metadata.name
         포함하지 않는 미니멀 이미지로, 공격 표면을 줄이고 포함된 CVE 수도 감소한다.
         (단순히 패키지를 "제거"하는 것이 아니라 처음부터 없는 이미지를 선택하는 것이다.)
 ```
+
+## ✅ 자가점검
+
+1. SBOM이 공급망 공격 대응에서 필요한 이유를 설명한다.
+2. SLSA L2와 L3의 차이를 빌드 무결성 관점에서 구분한다.
+3. `:latest` 태그와 다이제스트 고정(`@sha256`)의 보안 차이를 설명한다.
+4. cosign 서명 검증 실패 시 확인해야 할 첫 번째 원인을 말한다.
+5. Zero Trust 네트워크에서 default-deny가 먼저 필요한 이유를 설명한다.
+
+<details><summary>정답</summary>
+
+1. SBOM은 이미지와 애플리케이션에 포함된 패키지·라이브러리·버전을 목록화해 취약한 컴포넌트의 영향 범위를 빠르게 찾게 한다.
+2. SLSA L2는 빌드 provenance와 서명 등 추적성을 요구하고, L3는 빌드 플랫폼 격리와 더 강한 변조 방지를 요구한다.
+3. `:latest`는 같은 태그가 다른 이미지로 바뀔 수 있어 재현성이 낮다. 다이제스트는 이미지 내용을 해시로 고정해 변조와 태그 덮어쓰기를 탐지하기 쉽다.
+4. 서명에 사용한 개인키와 검증에 사용하는 공개키가 쌍인지 먼저 확인한다. 이후 이미지 참조, 레지스트리, Rekor/TUF 설정을 점검한다.
+5. default-deny는 내부 네트워크를 기본 신뢰하지 않도록 만들고, 필요한 통신만 allow 정책으로 열어 횡적 이동을 줄인다.
+
+</details>
+
+## 시험 팁
+
+공급망 문제는 도구 이름보다 통제 목적을 묻는 형태가 많다. "무엇이 들어 있는가"는 SBOM, "누가 만들었고 변조되지 않았는가"는 cosign/provenance, "어떤 취약점이 있는가"는 Trivy 같은 스캐너로 연결한다.
+
+## 더 읽을거리
+
+- [Sigstore 문서](https://docs.sigstore.dev/)
+- [SLSA 공식 사이트](https://slsa.dev/)
+- [CNCF Security TAG](https://tag-security.cncf.io/)
+- [Trivy 문서](https://trivy.dev/)
+
+## 다음/이전 학습 링크
+
+- 이전: [Day 1 - KCSA 개요와 보안 모델](day01.md)
+- 다음: [Day 3 - API Server, etcd, kubelet 보안](day03.md)

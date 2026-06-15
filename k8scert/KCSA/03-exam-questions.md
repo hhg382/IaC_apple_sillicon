@@ -400,12 +400,13 @@ kubelet의 읽기 전용 포트(10255)는 인증 없이 노드 정보를 노출�
 
 **검증:**
 ```bash
-# kubelet 설정 확인
-cat /var/lib/kubelet/config.yaml | grep -E "readOnlyPort|anonymous|authorization"
-# 읽기 전용 포트 노출 여부 테스트
-curl http://<node-ip>:10255/pods
-# 보안 포트(10250) 인증 확인
-curl -k https://<node-ip>:10250/pods
+# 노드 내부 kubelet 설정 확인
+ssh dev-master 'sudo grep -E "readOnlyPort|anonymous|authorization" /var/lib/kubelet/config.yaml'
+
+# IP 기반 kubelet API 테스트가 필요한 경우, 실습 macOS 호스트에서 값 조회
+NODE_IP="$(tart ip dev-master)"
+curl "http://${NODE_IP}:10255/pods"
+curl -k "https://${NODE_IP}:10250/pods"
 ```
 > **예시(참조) — 안전한 kubelet 설정::** KCSA 보안 개념/점검 기대 출력(설정/도구/환경 의존). 재현 가능 핵심은 KCSA daily 및 본 캡처 참고.
 

@@ -1188,3 +1188,37 @@ kubectl get namespace cap-kcsa-day06 --show-labels
         적용 후 기존 Secret을 재암호화한다:
         kubectl get secrets --all-namespaces -o json | kubectl replace -f -
 ```
+
+## ✅ 자가점검
+
+1. NetworkPolicy가 선언되어도 실제 트래픽 차단이 일어나지 않을 수 있는 이유를 설명한다.
+2. 하나의 `from` 항목 안에 `namespaceSelector`와 `podSelector`를 같이 쓰는 경우와 별도 항목으로 나누는 경우의 차이를 구분한다.
+3. Secret을 환경 변수보다 Volume으로 마운트하는 편이 나은 이유를 말한다.
+4. Gatekeeper와 Kyverno가 RBAC로 해결할 수 없는 문제를 어떻게 해결하는지 설명한다.
+5. PSA를 `enforce=restricted`로 바로 적용하기 전 `audit`/`warn`을 먼저 쓰는 이유를 설명한다.
+
+<details><summary>정답</summary>
+
+1. NetworkPolicy는 API 오브젝트이고 실제 집행은 CNI가 수행한다. CNI가 NetworkPolicy를 지원하지 않거나 정책을 적용하지 못하면 선언만 존재하고 트래픽은 차단되지 않는다.
+2. 같은 `from` 항목 안에 두 selector를 같이 쓰면 AND 조건이다. 별도 `from` 항목으로 나누면 OR 조건이 되어 허용 범위가 넓어진다.
+3. 환경 변수는 프로세스 정보나 디버깅 출력에 노출될 수 있고, Secret 갱신 반영도 어렵다. Volume은 파일 권한과 마운트 범위를 제어하기 쉽고 회전된 값 반영에도 유리하다.
+4. RBAC는 "누가 어떤 API 동작을 할 수 있는가"를 제어한다. Gatekeeper와 Kyverno는 "생성되는 리소스 내용이 정책을 만족하는가"를 Admission 단계에서 검증하거나 변형한다.
+5. 기존 워크로드의 위반 상태를 먼저 관찰해야 운영 중단 없이 강화할 수 있다. `audit`/`warn`은 차단 전 영향 범위를 파악하는 단계다.
+
+</details>
+
+## 시험 팁
+
+NetworkPolicy 문제는 selector 논리가 핵심이다. 빈 `podSelector: {}`는 네임스페이스의 모든 Pod를 선택하고, ingress/egress 정책이 하나라도 Pod를 선택하면 명시적으로 허용한 흐름만 통과한다. Secret 문제는 "Base64는 암호화가 아니다"와 "etcd Encryption at Rest가 별도로 필요하다"를 분리해서 기억한다.
+
+## 더 읽을거리
+
+- [Kubernetes NetworkPolicy 문서](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
+- [Kubernetes Secret 문서](https://kubernetes.io/docs/concepts/configuration/secret/)
+- [Kyverno 문서](https://kyverno.io/docs/)
+- [OPA Gatekeeper 문서](https://open-policy-agent.github.io/gatekeeper/website/)
+
+## 다음/이전 학습 링크
+
+- 이전: [Day 5 - RBAC, ServiceAccount, Pod Security Standards](day05.md)
+- 다음: [Day 7 - MITRE ATT&CK, 공급망 보안 심화, 런타임 보안](day07.md)

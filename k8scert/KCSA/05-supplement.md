@@ -8,23 +8,41 @@
 
 Kubernetes 보안 메커니즘은 API 요청의 라이프사이클에 따라 다음과 같이 배치된다. 각 단계의 보안 도구와 그 동작 원리를 이해하는 것이 KCSA 시험의 핵심이다.
 
+```mermaid
+%%{init:{'theme':'base','themeVariables':{'primaryColor':'#ffffff','primaryBorderColor':'#000000','primaryTextColor':'#000000','lineColor':'#000000','fontFamily':'Georgia, serif'}}}%%
+flowchart LR
+    subgraph Build["빌드/배포 전"]
+        Trivy["Trivy\n이미지 스캔"]
+        Cosign["cosign\n이미지 서명"]
+        SBOM["SBOM\n컴포넌트 목록"]
+        SLSA["SLSA\n빌드 증명"]
+    end
+
+    subgraph API["API 요청 처리"]
+        AuthN["인증\nAuthentication"]
+        AuthZ["인가\nRBAC"]
+        Mutating["Mutating Admission\nKyverno mutate, Istio sidecar inject"]
+        Schema["Schema Validation"]
+        Validating["Validating Admission\nOPA Gatekeeper, Kyverno validate, PSA"]
+        Etcd["etcd 저장\nEncryptionConfiguration, KMS v2"]
+    end
+
+    subgraph Runtime["런타임"]
+        Falco["Falco\n시스템 콜 모니터링"]
+        Tetragon["Tetragon\neBPF 차단"]
+        Prometheus["Prometheus\n메트릭 감시"]
+    end
+
+    Trivy --> AuthN
+    Cosign --> AuthN
+    SBOM --> AuthN
+    SLSA --> AuthN
+    AuthN --> AuthZ --> Mutating --> Schema --> Validating --> Etcd
+    Etcd -.-> Falco
+    Etcd -.-> Tetragon
+    Etcd -.-> Prometheus
 ```
-[빌드/배포 전]                    [API 요청 처리]                        [런타임]
- Trivy (이미지 스캔)              인증 (Authentication)                 Falco (시스템 콜 모니터링)
- cosign (이미지 서명)              ↓                                   Tetragon (eBPF 차단)
- SBOM (컴포넌트 목록)             인가 (Authorization: RBAC)            Prometheus (메트릭 감시)
- SLSA (빌드 증명)                  ↓
-                               Mutating Admission
-                               (Kyverno mutate, Istio sidecar inject)
-                                  ↓
-                               Schema Validation
-                                  ↓
-                               Validating Admission
-                               (OPA Gatekeeper, Kyverno validate, PSA)
-                                  ↓
-                               etcd 저장
-                               (EncryptionConfiguration, KMS v2)
-```
+_그림 1. Kubernetes 보안 메커니즘 배치._
 
 각 단계의 실패 시 동작:
 
@@ -271,20 +289,17 @@ spec:
 ```bash
 # 정책 적용 확인
 kubectl get clusterpolicy verify-image-signature -o jsonpath='{.status.ready}'
-# 기대 출력: true
 
 # 서명되지 않은 이미지로 테스트 (거부되어야 한다)
 kubectl run unsigned-test --image=myregistry.io/unsigned-app:latest --dry-run=server
-# 기대 출력:
-# Error from server: admission webhook "mutate.kyverno.svc-fail" denied the request:
-# resource Pod/default/unsigned-test was blocked due to the following policies
-# verify-image-signature:
-#   verify-cosign-signature: 'image verification failed for myregistry.io/unsigned-app:latest: signature not found'
 
 # 정책 위반 리포트 확인
 kubectl get policyreport -A
-# 기대 출력: 위반 건수가 FAIL 열에 표시된다
 ```
+
+판정 기준은 세 가지다. 첫째, 정책 ready 값은 `true`가 되어야 한다. 둘째, 서명되지 않은 이미지는 Admission Webhook에서 거부되어야 한다. 셋째, PolicyReport에는 해당 정책 위반이 FAIL 계열 상태로 집계되어야 한다. 정확한 webhook 이름과 오류 문구는 Kyverno 버전과 설치 방식에 따라 달라진다.
+
+> 실측 필요: CAP-KCSA-001 — `verify-image-signature` ready 상태, `unsigned-test` 거부, PolicyReport FAIL 집계를 같은 터미널 캡처 세트로 확보한다.
 
 핵심 필드:
 - `imageReferences`: 검증 대상 이미지의 글로브 패턴이다.
@@ -1910,12 +1925,12 @@ seccomp과 무관한 다른 securityContext 오류일 수 있다. 정확한 원�
 
 ```bash
 # seccomp에 의한 시스템 콜 거부 확인 (dmesg 로그)
-ssh admin@<node-ip> 'sudo dmesg | grep "seccomp" | tail -5'
+ssh dev-master 'sudo dmesg | grep "seccomp" | tail -5'
 ```
 
-> **참조 — audit 로깅(설정 의존):** [12345.678] audit: type=1326 audit(...): auid= ...
+> 실측 필요: CAP-KCSA-002 — `dev-master`에서 seccomp 거부 audit 로그가 실제로 남는지 캡처한다. 로그가 없으면 현재 로그가 비어 있음을 캡처하고, 커널 audit 설정 의존성을 함께 기록한다.
 
-`syscall=165`는 `mount` 시스템 콜이다. 앱이 파일시스템을 마운트하려 하여 차단된 것이다. 앱이 실제로 mount를 필요로 하는지 확인하고, 필요한 경우 커스텀 seccomp 프로파일을 작성한다.
+캡처에서 `syscall=165`처럼 시스템 콜 번호가 확인되면 `mount` 차단 여부를 해석한다. 앱이 실제로 mount를 필요로 하는지 확인하고, 필요한 경우 커스텀 seccomp 프로파일을 작성한다.
 
 #### 대응하는 공격 벡터
 
@@ -3468,7 +3483,7 @@ Kubernetes 클러스터의 인증서가 만료되면 컴포넌트 간 통신이 
 
 ```bash
 # 모든 인증서의 만료일을 한 번에 확인하는 스크립트
-ssh admin@<dev-master-ip> 'for cert in /etc/kubernetes/pki/*.crt /etc/kubernetes/pki/etcd/*.crt; do
+ssh dev-master 'for cert in /etc/kubernetes/pki/*.crt /etc/kubernetes/pki/etcd/*.crt; do
   EXPIRY=$(sudo openssl x509 -in "$cert" -noout -enddate 2>/dev/null | cut -d= -f2)
   DAYS_LEFT=$(( ($(date -d "$EXPIRY" +%s 2>/dev/null || date -j -f "%b %d %T %Y %Z" "$EXPIRY" +%s 2>/dev/null) - $(date +%s)) / 86400 ))
   [ "$DAYS_LEFT" -lt 90 ] && STATUS="[WARNING]" || STATUS="[OK]"
@@ -3476,16 +3491,16 @@ ssh admin@<dev-master-ip> 'for cert in /etc/kubernetes/pki/*.crt /etc/kubernetes
 done' 2>/dev/null
 ```
 
-> **예시(참조) — [OK] /etc/kubernetes/pki/apiserver.crt: 340 da:** KCSA 보안 개념/점검 기대 출력(설정/도구/환경 의존). 재현 가능 핵심은 KCSA daily 및 본 캡처 참고.
+> 실측 필요: CAP-KCSA-003 — `dev-master`의 `/etc/kubernetes/pki`와 `/etc/kubernetes/pki/etcd` 인증서 만료일 요약을 캡처한다.
 
 `[WARNING]`이 표시되면 인증서 갱신을 계획해야 한다. 일반적으로 90일 이내 만료되는 인증서는 갱신 대상이다.
 
 ```bash
 # kubeadm 환경에서 인증서 일괄 갱신
-ssh admin@<dev-master-ip> 'sudo kubeadm certs check-expiration'
+ssh dev-master 'sudo kubeadm certs check-expiration'
 ```
 
-> **예시(참조) — CERTIFICATE                EXPIRES            :** KCSA 보안 개념/점검 기대 출력(설정/도구/환경 의존). 재현 가능 핵심은 KCSA daily 및 본 캡처 참고.
+> 실측 필요: CAP-KCSA-004 — `kubeadm certs check-expiration` 결과를 캡처하고, 만료 임박 인증서가 있으면 갱신 계획을 별도 메모한다.
 
 ---
 
