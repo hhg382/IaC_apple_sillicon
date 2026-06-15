@@ -213,7 +213,7 @@ Phase 1 (입문)          Phase 2 (실기)           Phase 3 (보안)
 |-----------|-----------|------|
 | **개념 설명** (왜 등장했나·내부 동작) | `01-concepts.md` | 컴포넌트·오브젝트 원리, 커널/OS 레벨 메커니즘 |
 | **YAML 파일 / 명령어 예제** | `02-examples.md` | 복붙 가능한 매니페스트 + `kubectl` 명령 모음 |
-| **실행 방법 / 실측 출력(스샷)** | `04-tart-infra-practice.md` | tart 클러스터에서 직접 실행하는 시나리오 + 기대 출력(```text 블록) |
+| **실행 방법 / 실측 출력(스샷)** | `04-tart-infra-practice.md` | tart 클러스터에서 직접 실행하는 시나리오 + 실제 터미널 캡처 기준 |
 | **기출 / 모의시험 문제** | `03-exam-questions.md` | 시험 유형 문제 + 단계별 풀이 |
 | **트러블슈팅 / 심화** | `05-supplement.md` | 장애 시나리오·복구·추가 주제 |
 | **하루치 학습 코스** | `daily/dayNN.md` | 위 내용을 날짜별로 묶은 가이드 |
@@ -232,16 +232,13 @@ Phase 1 (입문)          Phase 2 (실기)           Phase 3 (보안)
 export KUBECONFIG=$(pwd)/kubeconfig/dev.yaml
 kubectl get nodes
 ```
-```text
-# 기대 출력 예 (노드가 Ready 면 정상)
-NAME         STATUS   ROLES           AGE   VERSION
-dev-master   Ready    control-plane   1d    v1.31.x
-dev-worker1  Ready    <none>          1d    v1.31.x
-```
+
+> 실측 필요: CAP-ROOT-001 — 위 명령의 실제 터미널 화면을 캡처해 `dev` 노드의 `STATUS`가 `Ready`인지 확인한다. 이 정적 수정에서는 클러스터 접속과 스크린샷 캡처를 수행하지 않았다.
+
 ```bash
 # 3) 예제 적용 → 4) 검증 → 5) 정리
 kubectl create deploy web --image=nginx --replicas=2
-kubectl get pods -o wide        # 실측 출력 확인(=스샷 대용 증거)
+kubectl get pods -o wide
 kubectl delete deploy web
 ```
 
@@ -361,12 +358,13 @@ ssh dev-master
 ssh staging-worker1
 ```
 
-```text
-# 검증 — 비밀번호 없이(BatchMode) 접속되면 정상이다
-$ ssh -o BatchMode=yes dev-master 'hostname; whoami'
-dev-master
-admin
+검증 명령은 다음처럼 입력한다. 결과 화면은 실제 터미널 캡처로 남겨야 한다.
+
+```bash
+ssh -o BatchMode=yes dev-master 'hostname; whoami'
 ```
+
+> 실측 필요: CAP-ROOT-002 — 위 명령이 비밀번호 프롬프트 없이 실행되고 원격 호스트명과 사용자명이 표시되는 실제 터미널 화면을 캡처한다. 이 정적 수정에서는 SSH 접속과 스크린샷 캡처를 수행하지 않았다.
 
 **SSH 키 ↔ 호스트 매핑.** 노드는 전부 **하나의 전용 키**(`~/.ssh/tart_k8scert`)를 공유하며, `~/.ssh/config`의 관리 블록에 VM 이름이 그대로 Host 별칭으로 등록된다. IP는 `ProxyCommand`가 접속 시점에 `tart ip <vm>`로 조회하므로 **재부팅으로 IP가 바뀌어도 재설정이 필요 없다**.
 
