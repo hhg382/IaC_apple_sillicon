@@ -1033,3 +1033,37 @@ grep -E '\-\-(profiling|audit-log-path|encryption-provider-config)' \
 ```
 
 5분 안에 3개 항목을 모두 grep으로 확인했으면 성공이다. KCSA 시험에서는 "어떤 플래그를 어디에 추가하면 FAIL이 PASS가 되는가"를 묻는 문제가 출제된다. 플래그명과 위치(Static Pod 매니페스트 `command` 배열)를 암기하는 것이 핵심이다.
+
+## ✅ 자가점검
+
+1. kube-bench의 PASS/FAIL/WARN/INFO 중 즉시 수정 우선순위가 가장 높은 상태를 고른다.
+2. Static Pod가 일반 Pod보다 Admission Control의 보호를 덜 받는 이유를 설명한다.
+3. Audit Policy에서 Secret 조회와 `pods/exec`에 서로 다른 audit level을 적용해야 하는 이유를 말한다.
+4. ResourceQuota가 DoS 완화에 기여하는 메커니즘을 설명한다.
+5. `automountServiceAccountToken: false`가 컨테이너 침해 이후 피해 범위를 줄이는 이유를 설명한다.
+
+<details><summary>정답</summary>
+
+1. FAIL이다. CIS Benchmark가 명시한 보안 기준을 만족하지 못한 상태이므로 원인과 운영 영향도를 확인한 뒤 수정한다.
+2. Static Pod는 kubelet이 로컬 매니페스트를 읽어 직접 생성하므로 API Server의 일반 Admission 흐름을 거치지 않는 경우가 있다.
+3. Secret 본문을 RequestResponse로 남기면 감사 로그 자체가 민감 데이터 저장소가 된다. 반대로 `pods/exec`는 사후 추적이 중요하므로 요청 맥락을 더 자세히 남겨야 한다.
+4. 네임스페이스 단위 CPU·메모리·오브젝트 수 상한을 Admission 단계에서 강제해 한 팀의 과다 요청이 전체 클러스터 자원을 고갈시키는 일을 줄인다.
+5. API Server 접근이 필요 없는 Pod에 토큰을 마운트하지 않으면 컨테이너가 탈취되어도 기본 ServiceAccount 자격증명을 바로 사용할 수 없다.
+
+</details>
+
+## 시험 팁
+
+CIS Benchmark 문제는 "권장 설정 이름"과 "설정 위치"를 함께 묻는다. API Server는 Static Pod 매니페스트의 `command` 배열, kubelet은 `/var/lib/kubelet/config.yaml`, 감사 정책은 API Server 플래그와 policy 파일 경로를 함께 연결한다.
+
+## 더 읽을거리
+
+- [kube-bench 프로젝트](https://github.com/aquasecurity/kube-bench)
+- [Kubernetes Auditing 문서](https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/)
+- [Kubernetes ResourceQuota 문서](https://kubernetes.io/docs/concepts/policy/resource-quotas/)
+- [Kubernetes ServiceAccount 문서](https://kubernetes.io/docs/concepts/security/service-accounts/)
+
+## 다음/이전 학습 링크
+
+- 이전: [Day 3 - API Server, etcd, kubelet 보안](day03.md)
+- 다음: [Day 5 - RBAC, ServiceAccount, Pod Security Standards](day05.md)

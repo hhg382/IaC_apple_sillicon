@@ -846,7 +846,8 @@ kubectl get pod kube-apiserver-dev-master -n kube-system -o yaml | grep -E "(/et
         서명된 인증서인지 확인한다
 
 장애 시나리오 3: kubelet 10255 포트가 열려 있음
-  증상: curl http://<node-ip>:10255/pods 로 Pod 정보가 노출됨
+  증상: IP 템플릿 NODE_IP="$(tart ip dev-master)"로 값을 조회한 뒤
+        curl http://${NODE_IP}:10255/pods 실행 시 Pod 정보가 노출됨
   공격-방어 매핑: Information Disclosure(STRIDE) → 정보 노출
   해결: kubelet config.yaml에서 readOnlyPort: 0으로 설정 후 kubelet 재시작
 ```
