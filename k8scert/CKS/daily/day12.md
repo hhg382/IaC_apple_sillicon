@@ -24,7 +24,14 @@
 
 **선수지식(Day 11 전제):** 본 문서는 Day 11에서 Falco의 기본 아키텍처(eBPF 또는 커널 모듈로 syscall 감시 → 규칙 매칭 → 알림 발송), Audit Log의 정책(Policy)/필터링, jq를 이용한 기본 분석을 배웠다고 가정한다. (eBPF = 커널을 다시 컴파일하지 않고 안전하게 커널 안에서 작은 프로그램을 실행하는 기술. Falco는 이것으로 syscall을 가로채 수집한다.) 위 내용이 기억나지 않으면 [day11.md](day11.md) 또는 [../01-concepts.md](../01-concepts.md)의 Falco 절을 먼저 본다.
 
-**실습 전제(어느 클러스터에서 하는가):** 본 저장소의 클러스터 중 **platform** 클러스터 노드에는 Falco와 Audit Log가 설정되어 있어 실제 탐지/로그를 관찰할 수 있다(읽기 위주, §3 표). **dev/staging**은 CKS 파괴 실습 대상이지만 기본 상태에서는 Falco가 설치되어 있지 않을 수 있다. 따라서 아래 문제들의 `sudo systemctl restart falco`·`journalctl -u falco`·`audit.log` 조회 명령은 **Falco/Audit Log가 갖춰진 노드에서만 실제 출력이 나온다.** dev 노드에 Falco를 직접 설치하여 처음부터 실습하려면 [../04-tart-infra-practice.md](../04-tart-infra-practice.md)의 런타임 보안 실습 절차를 참조한다. CKS 파괴 실습(룰 추가, Pod 격리/삭제 등)은 반드시 **dev 또는 staging에서만** 수행하고 platform/prod에서는 하지 않는다. kubeconfig 경로는 `~/sideproejct/IaC_apple_sillicon/kubeconfig/<클러스터>.yaml`이며, 노드 SSH 접속은 `ssh dev-master`처럼 VM 이름 별칭을 쓴다.
+**실습 전제(어느 클러스터에서 하는가):** 본 저장소의 **platform/prod는 읽기 전용 관찰 대상**이다. platform에 Falco와 Audit Log가 설정되어 있더라도 허용되는 작업은 `kubectl get`, `kubectl logs`, `journalctl` 조회, audit log 읽기처럼 상태를 관찰하는 명령뿐이다. `sudo systemctl restart falco`, `/etc/falco/falco_rules.local.yaml` 수정, Pod 생성/삭제, NetworkPolicy 적용/삭제 같은 변경 작업은 platform/prod에서 하지 않는다. **Falco 룰 편집, 탐지 트리거, Pod 격리, 삭제, 정리 명령은 반드시 dev 또는 staging에서만 수행한다.** dev/staging에 Falco나 Audit Log가 없으면 [../04-tart-infra-practice.md](../04-tart-infra-practice.md)의 런타임 보안 실습 절차로 실습용 환경을 준비하거나, 아래 캡처 작업을 "실측 필요"로 남긴다. kubeconfig는 `$REPO_ROOT/kubeconfig/<클러스터>.yaml`처럼 저장소 기준 경로를 쓰며, 노드 SSH 접속은 `ssh dev-master`처럼 VM 이름 별칭을 쓴다.
+
+| 클러스터 | Day 12 기본 역할 | 허용 작업 |
+|:--|:--|:--|
+| `platform` | 관찰 전용 | Falco/Audit/Prometheus 상태 조회, audit log 읽기, 기존 로그 캡처 |
+| `prod` | 관찰 전용 | 데모 확인 수준의 읽기 명령만 수행 |
+| `dev` | 변경 실습 | Falco 룰 편집·재시작, 탐지 트리거, NetworkPolicy 격리, 실습 리소스 정리 |
+| `staging` | 변경 실습 | dev와 동일. CKS 파괴 실습을 격리해서 재현할 때 우선 사용 |
 
 ### 등장 배경: 런타임 모니터링의 공격-방어 매핑
 
@@ -130,6 +137,8 @@ sudo grep -A5 'macro: spawned_process' /etc/falco/falco_rules.yaml
 <details>
 <summary>풀이</summary>
 
+**실행 위치:** 이 풀이는 Falco가 설치된 **dev/staging 실습 노드**에서 수행한다. platform/prod에서는 룰 파일 수정이나 Falco 재시작을 하지 않는다.
+
 ```yaml
 - rule: Detect Shell in Container
   desc: 컨테이너에서 셸이 실행되면 탐지
@@ -150,16 +159,16 @@ kubectl exec -n demo deploy/nginx -- /bin/sh -c "echo test"
 sudo journalctl -u falco --since "1 minute ago" | grep "Shell"
 ```
 
-검증 기대 출력 (예시-환경/도구따라다름, dev/staging에 Falco 미설치):
-![Falco 런타임 경보 — 컨테이너에서 /etc/shadow 읽기 탐지(dev 실측, modern eBPF)](images/cks-falco-alert.png)
+검증 결과는 Falco 드라이버(eBPF/커널 모듈), 룰 버전, 컨테이너 이름에 따라 다르다.
+
+> 실측 필요: CAP-CKS-002 — dev/staging에서 Falco 룰 추가, `systemctl restart falco`, 셸 트리거, `journalctl` 탐지 결과를 실제 터미널 캡처로 남긴다.
 
 ```bash
 # Falco 서비스 상태 확인
 sudo systemctl status falco | head -5
 ```
 
-기대 출력 (예시-환경/도구따라다름, dev/staging에 Falco 미설치):
-![Falco 런타임 경보 — 컨테이너에서 /etc/shadow 읽기 탐지(dev 실측, modern eBPF)](images/cks-falco-alert.png)
+Falco 서비스 상태도 같은 캡처 묶음(CAP-CKS-002)에 포함한다.
 
 </details>
 
@@ -184,6 +193,8 @@ sudo systemctl status falco | head -5
   tags: [filesystem, sensitive_file]
 ```
 
+**실행 위치:** dev/staging Falco 실습 노드에서만 수행한다.
+
 ```bash
 # 검증: Falco 재시작 후 /etc/shadow 읽기를 트리거한다
 sudo systemctl restart falco
@@ -191,9 +202,9 @@ sudo systemctl restart falco
 kubectl exec -n demo deploy/nginx -- cat /etc/shadow 2>&1 || true
 # Falco 로그에서 Sensitive file read 탐지 확인
 sudo journalctl -u falco --since "1 minute ago" | grep "Sensitive file"
-# 기대 출력: Sensitive file read (user=root file=/etc/shadow container=nginx ...)
-# Falco 미설치 노드(dev/staging 기본)에서는 (미캡처)
 ```
+
+> 실측 필요: CAP-CKS-002 — dev/staging에서 민감 파일 읽기 트리거와 Falco 경보를 실제 터미널 캡처로 남긴다. Falco 미설치 상태면 설치 여부 확인 결과를 먼저 캡처한다.
 
 </details>
 
@@ -222,15 +233,17 @@ sudo journalctl -u falco --since "1 minute ago" | grep "Sensitive file"
 
 `container_entrypoint`는 Falco 기본 룰 파일에 정의된 매크로로, 컨테이너 PID 1의 직계 자식 프로세스인지 확인한다. 구체적으로는 `proc.pname`이 runc 또는 containerd-shim 같은 컨테이너 런타임인 경우에 참이 된다. 즉 컨테이너 시작 직후 entrypoint 과정에서 생성된 프로세스에만 조건이 걸리고, 이미 실행 중인 컨테이너 내에서 추가로 실행된 자식 프로세스에는 걸리지 않는다. 이 조건이 있어야 셸이 Deployment나 Job의 정상 시작 스크립트가 아니라 외부에서 `kubectl exec`로 주입된 대화형 셸임을 구분할 수 있다.
 
+**실행 위치:** dev/staging Falco 실습 노드에서만 수행한다.
+
 ```bash
 sudo systemctl restart falco
 # 검증: 대화형 셸을 트리거하면 ALERT 레벨로 기록되어야 한다
 kubectl exec -it -n demo deploy/nginx -- /bin/bash -c "exit" 2>&1 || true
 sudo journalctl -u falco --since "1 minute ago" | grep -E "Terminal shell|ALERT"
-# 기대 출력: 우선순위가 WARNING 대신 ALERT로 출력된다
 # rules_file 순서가 local.yaml이 falco_rules.yaml보다 뒤에 있어야 오버라이드가 동작한다
-# Falco 미설치 노드에서는 (미캡처)
 ```
+
+> 실측 필요: CAP-CKS-002 — dev/staging에서 priority override 적용 전후 또는 적용 후 ALERT 로그를 실제 터미널 캡처로 남긴다.
 
 </details>
 
@@ -265,8 +278,9 @@ cat /var/log/kubernetes/audit/audit.log | \
 ssh platform-master "cat /var/log/kubernetes/audit/audit.log 2>/dev/null | \
   jq -r 'select(.objectRef.resource==\"secrets\" and .verb==\"delete\") | .user.username' \
   | sort | uniq" 2>/dev/null || echo "(Audit Log 미설정 환경)"
-# 기대 출력: 삭제한 사용자명 목록, 없으면 빈 줄
 ```
+
+> 실측 필요: CAP-CKS-003 — platform에서는 위처럼 audit log를 읽기 전용으로 조회한 화면만 캡처한다. 삭제 이벤트를 만들기 위한 Secret 삭제는 dev/staging 실습 클러스터에서만 수행한다.
 
 </details>
 
@@ -276,6 +290,8 @@ Falco가 `demo` 네임스페이스의 `suspicious-pod`에서 `/etc/shadow` 읽�
 
 <details>
 <summary>풀이</summary>
+
+**실행 위치:** 이 문제는 NetworkPolicy 적용과 Pod 삭제를 포함하므로 **dev/staging에서만** 수행한다. platform/prod에서는 동일 절차를 읽기 전용 사고 대응 흐름으로만 검토한다.
 
 ```bash
 # 1. 증거 수집
@@ -311,7 +327,12 @@ kubectl delete pod suspicious-pod -n demo
 
 # 5. Falco 로그 보존
 sudo journalctl -u falco --since "1 hour ago" > /tmp/falco-evidence.txt
+
+# 실습 정리(dev/staging에서만): 격리 정책이 남아 있으면 삭제한다
+kubectl delete networkpolicy isolate-suspicious -n demo --ignore-not-found
 ```
+
+> 실측 필요: CAP-CKS-004 — dev/staging에서 증거 수집 파일 생성, NetworkPolicy 격리 적용, Pod 삭제 또는 정리 명령을 실제 터미널 캡처로 남긴다.
 
 </details>
 
@@ -336,15 +357,17 @@ sudo journalctl -u falco --since "1 hour ago" > /tmp/falco-evidence.txt
   tags: [filesystem, container, mitre_persistence]
 ```
 
+**실행 위치:** dev/staging Falco 실습 노드에서만 수행한다.
+
 ```bash
 # 검증: Falco 재시작 후 /etc 쓰기를 트리거한다
 sudo systemctl restart falco
 # readOnlyRootFilesystem이 없는 컨테이너에서 /etc 파일 쓰기 시도
 kubectl exec -n demo deploy/nginx -- sh -c "echo test >> /etc/testfile 2>&1; rm -f /etc/testfile" || true
 sudo journalctl -u falco --since "1 minute ago" | grep -E "Write to etc|/etc 파일"
-# 기대 출력: /etc 파일 수정 (user=root file=/etc/testfile container=nginx ...)
-# Falco 미설치 노드에서는 (미캡처)
 ```
+
+> 실측 필요: CAP-CKS-002 — dev/staging에서 `/etc` 쓰기 트리거와 Falco 경보를 실제 터미널 캡처로 남긴다.
 
 </details>
 
@@ -388,7 +411,6 @@ Audit Log에서 403 Forbidden 응답이 가장 많은 사용자를 찾아라.
 cat /var/log/kubernetes/audit/audit.log | \
   jq -r 'select(.responseStatus.code == 403) | .user.username' | \
   sort | uniq -c | sort -rn | head -5
-# 결과: 가장 많은 403을 받은 사용자 상위 5명
 ```
 
 ```bash
@@ -398,8 +420,9 @@ ssh platform-master "ls -lh /var/log/kubernetes/audit/audit.log 2>/dev/null || e
 ssh platform-master "cat /var/log/kubernetes/audit/audit.log 2>/dev/null | \
   jq -r 'select(.responseStatus.code == 403) | .user.username' 2>/dev/null | \
   sort | uniq -c | sort -rn | head -5" || echo "(Audit Log 미설정 — 빈 결과 정상)"
-# 기대 출력: '  N system:anonymous' 같은 형태로 사용자별 403 카운트
 ```
+
+> 실측 필요: CAP-CKS-003 — platform은 audit log 읽기 전용 조회 화면만 캡처한다. 403 이벤트를 인위적으로 만들 필요가 있으면 dev/staging에서만 수행한다.
 
 </details>
 
@@ -439,6 +462,8 @@ Day 8([day08.md](day08.md) 컨테이너 보안 컨텍스트 절)에서 다룬 **
   tags: [filesystem, container]
 ```
 
+**실행 위치:** dev/staging Falco 실습 노드에서만 수행한다.
+
 ```bash
 # 검증: Falco 재시작 후 두 룰을 각각 트리거한다
 sudo systemctl restart falco
@@ -446,14 +471,13 @@ sudo systemctl restart falco
 # 패키지 매니저 트리거
 kubectl exec -n demo deploy/nginx -- apt-get --version 2>&1 || true
 sudo journalctl -u falco --since "1 minute ago" | grep -E "패키지 매니저|Package Manager"
-# 기대 출력: 패키지 매니저 (user=root pkg=apt-get ...)
 
 # 바이너리 쓰기 트리거 (readOnlyRootFilesystem 없는 컨테이너에서)
 kubectl exec -n demo deploy/nginx -- sh -c "touch /usr/bin/testbin 2>&1; rm -f /usr/bin/testbin" || true
 sudo journalctl -u falco --since "1 minute ago" | grep -E "바이너리 쓰기|Write to Bin"
-# 기대 출력: 바이너리 쓰기 (user=root file=/usr/bin/testbin ...)
-# Falco 미설치 노드에서는 (미캡처)
 ```
+
+> 실측 필요: CAP-CKS-002 — dev/staging에서 패키지 매니저 실행과 바이너리 쓰기 트리거의 Falco 경보를 실제 터미널 캡처로 남긴다.
 
 </details>
 
@@ -498,9 +522,10 @@ cat /tmp/audit-report.txt
 # 검증: 파일이 생성되고 두 섹션 모두 포함되는지 확인한다
 ls -lh /tmp/audit-report.txt
 grep -c "Secret 접근" /tmp/audit-report.txt && grep -c "exec 기록" /tmp/audit-report.txt
-# 기대 출력: 각 1 (두 섹션 헤더가 존재함)
 # Audit Log가 없는 환경에서는 섹션 헤더만 있고 내용은 비어 있다 — 정상
 ```
+
+> 실측 필요: CAP-CKS-003 — audit report 파일 생성과 섹션 헤더 검증 결과를 실제 터미널 캡처로 남긴다.
 
 </details>
 
@@ -594,8 +619,9 @@ cat /etc/kubernetes/audit-policy.yaml | grep -A3 secrets
 ### 실습 환경 설정
 
 ```bash
-# platform 클러스터에 접속 (모니터링 스택이 설치된 클러스터)
-export KUBECONFIG=~/sideproejct/IaC_apple_sillicon/kubeconfig/platform.yaml
+# platform 클러스터는 읽기 전용 관찰에만 사용한다
+export REPO_ROOT="${REPO_ROOT:-$(pwd)}"
+export KUBECONFIG="$REPO_ROOT/kubeconfig/platform.yaml"
 kubectl get nodes
 ```
 
@@ -605,10 +631,12 @@ kubectl get nodes
 # API Server의 audit 설정 확인
 kubectl get pod kube-apiserver-platform-master -n kube-system -o yaml | grep -E "audit" || echo "Audit 설정 확인"
 
-# Secret 접근 이벤트 시뮬레이션 — 이런 접근을 감사 로그에서 추적
+# Secret 접근 이벤트 관찰 — platform에서는 조회만 수행한다
 kubectl get secrets -A --no-headers | wc -l
 echo "위 명령은 모든 네임스페이스의 Secret을 조회했다. Audit 로그가 활성화되어 있다면 이 요청이 기록된다."
 ```
+
+> 실측 필요: CAP-CKS-003 — platform에서 audit 설정 조회와 Secret 조회 이벤트가 audit log에 기록되는지 읽기 전용으로 캡처한다.
 
 **동작 원리:** Audit Log 분석 방법:
 1. Audit 로그는 JSON Lines 형식으로 저장된다 (`/var/log/kubernetes/audit.log`). JSON Lines(JSONL)는 **한 줄에 완전한 JSON 객체 하나**를 담는 형식으로, 일반 JSON 배열(`[{...}, {...}]`)과 달리 파일이 커져도 한 줄씩 스트리밍으로 읽어 처리할 수 있다. `jq`는 입력을 줄 단위로 자동 해석하므로 `cat audit.log | jq 'select(...)'`처럼 별도 `.[]` 없이 각 줄을 그대로 필터링한다.
@@ -633,12 +661,16 @@ kubectl get prometheusrules -n monitoring 2>/dev/null || kubectl get prometheusr
 
 ```bash
 # dev 클러스터에서 이상 행위 시뮬레이션
-export KUBECONFIG=~/sideproejct/IaC_apple_sillicon/kubeconfig/dev.yaml
+export REPO_ROOT="${REPO_ROOT:-$(pwd)}"
+export KUBECONFIG="$REPO_ROOT/kubeconfig/dev.yaml"
 
 # 사전 준비: demo 네임스페이스와 nginx-web Deployment가 없으면 먼저 생성한다
+CREATED_NGINX_WEB=0
 kubectl get namespace demo 2>/dev/null || kubectl create namespace demo
-kubectl get deploy -n demo nginx-web 2>/dev/null || \
+kubectl get deploy -n demo nginx-web 2>/dev/null || {
   kubectl create deployment nginx-web --image=nginx:1.25 -n demo
+  CREATED_NGINX_WEB=1
+}
 kubectl rollout status deployment/nginx-web -n demo --timeout=60s
 
 # 1. 컨테이너 내부에서 셸 실행 (런타임 보안 도구가 감지해야 할 행위)
@@ -649,7 +681,14 @@ kubectl exec -n demo deploy/nginx-web -- apt-get update 2>&1 | head -3 || echo "
 
 # 3. /etc/shadow 접근 시도
 kubectl exec -n demo deploy/nginx-web -- cat /etc/shadow 2>&1 | head -3
+
+# 실습 정리(dev/staging에서만): 이 절에서 새로 만든 Deployment만 삭제한다
+if [ "$CREATED_NGINX_WEB" = "1" ]; then
+  kubectl delete deployment nginx-web -n demo --ignore-not-found
+fi
 ```
+
+> 실측 필요: CAP-CKS-002 — dev/staging에서 이상 행위 트리거와 Falco 탐지 로그를 실제 터미널 캡처로 남긴다.
 
 **동작 원리:** Falco가 탐지하는 이상 행위:
 1. `Terminal shell in container`: 컨테이너에서 대화형 셸이 실행됨
@@ -681,9 +720,11 @@ spec:
   - Egress
 EOF
 
-# 3. 정리 (실습용 NetworkPolicy 삭제)
-kubectl delete networkpolicy isolate-suspicious -n demo 2>/dev/null
+# 3. 정리(dev/staging에서만): 실습용 NetworkPolicy 삭제
+kubectl delete networkpolicy isolate-suspicious -n demo --ignore-not-found
 ```
+
+> 실측 필요: CAP-CKS-004 — dev/staging에서 NetworkPolicy 격리 적용과 정리 명령을 실제 터미널 캡처로 남긴다.
 
 **동작 원리:** 인시던트 대응 5단계:
 1. **탐지**: Falco/Audit Log에서 이상 행위 감지

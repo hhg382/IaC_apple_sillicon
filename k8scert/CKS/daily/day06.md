@@ -169,7 +169,7 @@ metadata:
     container.apparmor.security.beta.kubernetes.io/app: localhost/k8s-deny-write
 ```
 
-CKS 공식 커리큘럼은 시험 환경 버전을 `https://training.linuxfoundation.org/certification/certified-kubernetes-security-specialist-cks/`에서 확인할 수 있다. 현재(2025~2026 기준) CKS 시험은 K8s 1.31 이상을 사용하므로 `securityContext.appArmorProfile` 방식이 주 출제 대상이지만, annotations 방식도 legacy 문제로 나올 수 있다.
+CKS 공식 시험 페이지는 시험 환경 버전을 `https://training.linuxfoundation.org/certification/certified-kubernetes-security-specialist/`에서 확인하라고 안내한다. 2026-06-15 확인 기준 Linux Foundation CKS 페이지는 시험이 Kubernetes v1.34 기반이며, Kubernetes 릴리스 후 약 4~8주 안에 가장 최근 minor 버전에 맞춰질 수 있다고 설명한다. 따라서 이 교재의 문장보다 시험 당일 공식 페이지와 실제 클러스터가 우선이다. 시험 시작 직후 `kubectl version`으로 서버 minor를 확인하고, 1.30 이상이면 `securityContext.appArmorProfile` 방식이 기본 선택지다. 이 문서는 시험장에서 `kubectl version`을 실행했다고 주장하지 않는다.
 
 ```yaml
 # capabilities 설정 예제
@@ -1191,7 +1191,7 @@ securityContext:
 
 - **AppArmor 프로파일 로드 순서**: 노드 SSH → 파일 작성 → `apparmor_parser -r` → `aa-status` 확인 → Pod 적용. Pod 적용 전 로드가 안 돼 있으면 `Pending` 또는 `CreateContainerError`가 발생한다.
 - **seccomp 경로 함정**: `localhostProfile`은 `/var/lib/kubelet/seccomp/` 기준 상대 경로. 절대 경로나 앞에 `/`를 붙이면 오류.
-- **K8s 버전 확인 습관**: 시험 시작 즉시 `kubectl version`으로 마이너 버전 확인 → AppArmor 적용 방식(1.30+ securityContext vs 1.28~1.29 annotations) 결정.
+- **K8s 버전 확인 습관**: Linux Foundation 공식 CKS 페이지를 시험 전 확인하고, 시험 시작 즉시 `kubectl version`으로 서버 마이너 버전을 확인한다. 2026-06-15 확인 기준 공식 페이지는 v1.34 기반이라고 안내하지만 시험 환경은 이후 minor에 맞춰질 수 있다.
 - **서비스 비활성화 순서**: `stop` → `disable` 두 단계 모두 실행. `disable`만 하면 현재 세션에서는 여전히 실행 중이다.
 - **sysctl 영구 적용**: `sysctl -w`는 재부팅 시 초기화. 영구 적용은 `/etc/sysctl.d/99-security.conf` 파일 작성 + `sysctl -p <파일>` 두 단계.
 - **필수 sysctl 절대 변경 금지**: `net.ipv4.ip_forward=1`은 Pod 간 통신에 필수. `0`으로 바꾸면 전체 Pod 네트워킹이 중단된다.
@@ -1203,7 +1203,7 @@ securityContext:
 - **seccomp 공식 문서**: [kernel.org — Seccomp BPF](https://www.kernel.org/doc/html/latest/userspace-api/seccomp_filter.html) — BPF 필터 JSON 구조와 액션 상수 원본 정의
 - **AppArmor 공식 위키**: [AppArmor Wiki](https://apparmor.net/) — 프로파일 문법, 모드 전환, 추상화(abstraction) 라이브러리 상세
 - **Linux capabilities(7) 매뉴얼**: `man 7 capabilities` (노드에서 직접 실행) — 모든 capability 비트의 정의와 적용 범위
-- **CKS 공식 커리큘럼**: [Linux Foundation CKS](https://training.linuxfoundation.org/certification/certified-kubernetes-security-specialist-cks/) — 도메인별 출제 비중 및 시험 환경 K8s 버전 확인
+- **CKS 공식 커리큘럼**: [Linux Foundation CKS](https://training.linuxfoundation.org/certification/certified-kubernetes-security-specialist/) — 도메인별 출제 비중 및 시험 환경 K8s 버전 확인
 - **K8s 공식 문서 — seccomp**: [Restrict a Container's Syscalls with seccomp](https://kubernetes.io/docs/tutorials/security/seccomp/) — RuntimeDefault·Localhost 적용 절차 공식 튜토리얼
 - **K8s 공식 문서 — AppArmor**: [Restrict a Container's Access to Resources with AppArmor](https://kubernetes.io/docs/tutorials/security/apparmor/) — 버전별 필드 변경 내역 포함
 
