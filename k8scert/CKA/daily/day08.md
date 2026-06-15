@@ -2,7 +2,7 @@
 
 > CKA 도메인: Workloads & Scheduling (15%) - Part 1 실전 | 예상 소요 시간: 2시간
 
-> **전제(실습 시작 전 확인)**: Day 7 에서 다룬 Deployment·ReplicaSet·Pod 3계층 관계를 이해하고 있어야 한다. 모든 문제는 컨텍스트(`dev`/`prod`)와 `demo` 네임스페이스를 사용한다. kubeconfig 는 `~/sideproejct/IaC_apple_sillicon/kubeconfig/` 아래에 있으며, 문제마다 `kubectl config use-context <ctx>` 로 대상 클러스터를 바꾼다. `demo` 네임스페이스가 없으면 `kubectl create namespace demo` 로 먼저 만든다.
+> **전제(실습 시작 전 확인)**: Day 7 에서 다룬 Deployment·ReplicaSet·Pod 3계층 관계를 이해하고 있어야 한다. 시험형 문항은 `dev`/`prod` 같은 컨텍스트 이름을 사용할 수 있지만, 이 저장소의 실제 `prod`는 읽기 전용이다. 로컬 생성·수정·삭제 실습은 `REPO_ROOT="$(git rev-parse --show-toplevel)"`, `cd "$REPO_ROOT"`, `KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"` 를 설정한 뒤 dev의 `demo` 네임스페이스에서 수행한다. `demo` 네임스페이스가 없으면 `kubectl --kubeconfig "$KCFG_DEV" create namespace demo` 로 먼저 만든다.
 
 ---
 
@@ -131,7 +131,9 @@ flowchart LR
 ```
 _그림 0. Service 의 ClusterIP 와 Endpoints 가 Pod 트래픽을 중재하는 구조._
 
-**컨텍스트:** `kubectl config use-context prod`
+**시험장 컨텍스트:** `kubectl config use-context prod` (가상 시험 컨텍스트)
+
+**로컬 재현:** 실제 `prod`에는 생성/삭제하지 않는다. 아래 명령은 dev의 `demo` 네임스페이스에서 실행한다.
 
 1. `web-frontend` Deployment (nginx:1.24, replicas=3, port=80) 생성
 2. 이 Deployment를 위한 ClusterIP Service `web-frontend-svc` (port=80) 생성
@@ -141,21 +143,26 @@ _그림 0. Service 의 ClusterIP 와 Endpoints 가 Pod 트래픽을 중재하는
 <summary>풀이 과정</summary>
 
 ```bash
-kubectl config use-context prod
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"
+
+kubectl --kubeconfig "$KCFG_DEV" get ns demo >/dev/null 2>&1 || \
+  kubectl --kubeconfig "$KCFG_DEV" create namespace demo
 
 # 1. Deployment 생성 (--port=80 으로 컨테이너 포트 80 을 명시)
-kubectl create deployment web-frontend --image=nginx:1.24 --replicas=3 --port=80
+kubectl --kubeconfig "$KCFG_DEV" -n demo create deployment web-frontend --image=nginx:1.24 --replicas=3 --port=80
 
 # 2. Service 생성
 #   --target-port=80 은 트래픽을 받을 컨테이너 포트다. 위에서 --port=80 으로
 #   containerPort 80 을 선언했으므로 target-port 와 일치한다. (생략 시엔
 #   --port 값과 같다고 가정하지만, 컨테이너 포트가 실제로 열려 있어야 연결된다.)
-kubectl expose deployment web-frontend --port=80 --target-port=80 --name=web-frontend-svc
+kubectl --kubeconfig "$KCFG_DEV" -n demo expose deployment web-frontend --port=80 --target-port=80 --name=web-frontend-svc
 
 # 3. 확인
-kubectl get svc web-frontend-svc
-kubectl get endpoints web-frontend-svc
-kubectl get pods -l app=web-frontend -o wide
+kubectl --kubeconfig "$KCFG_DEV" -n demo get svc web-frontend-svc
+kubectl --kubeconfig "$KCFG_DEV" -n demo get endpoints web-frontend-svc
+kubectl --kubeconfig "$KCFG_DEV" -n demo get pods -l app=web-frontend -o wide
 ```
 
 **검증 - 기대 출력 (Service):**
@@ -167,11 +174,9 @@ kubectl get pods -l app=web-frontend -o wide
 Endpoints의 IP가 Pod의 IP와 일치해야 한다. 불일치하면 Service의 selector 라벨이 Pod의 labels와 맞지 않는 것이다.
 
 ```bash
-# Endpoints의 IP가 Pod의 IP와 일치하는지 확인
-
 # 정리
-kubectl delete deployment web-frontend
-kubectl delete svc web-frontend-svc
+kubectl --kubeconfig "$KCFG_DEV" -n demo delete deployment web-frontend
+kubectl --kubeconfig "$KCFG_DEV" -n demo delete svc web-frontend-svc
 ```
 
 </details>
@@ -675,7 +680,9 @@ kubectl delete deployment diag-deploy -n demo
 
 ### 문제 20. 복합 Deployment 생성 [7%]
 
-**컨텍스트:** `kubectl config use-context prod`
+**시험장 컨텍스트:** `kubectl config use-context prod` (가상 시험 컨텍스트)
+
+**로컬 재현:** 실제 `prod`에는 생성/삭제하지 않는다. 아래 명령은 dev의 `demo` 네임스페이스에서 실행한다.
 
 다음 모든 조건을 만족하는 Deployment를 생성하라:
 - 이름: `full-deploy`
@@ -693,13 +700,19 @@ kubectl delete deployment diag-deploy -n demo
 <summary>풀이 과정</summary>
 
 ```bash
-kubectl config use-context prod
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"
 
-cat <<EOF | kubectl apply -f -
+kubectl --kubeconfig "$KCFG_DEV" get ns demo >/dev/null 2>&1 || \
+  kubectl --kubeconfig "$KCFG_DEV" create namespace demo
+
+cat <<EOF | kubectl --kubeconfig "$KCFG_DEV" -n demo apply -f -
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: full-deploy
+  namespace: demo
   labels:
     app: full-deploy
     tier: frontend
@@ -745,12 +758,14 @@ spec:
 EOF
 
 # 전체 확인
-kubectl get deployment full-deploy -o wide
-kubectl describe deployment full-deploy | head -40
+kubectl --kubeconfig "$KCFG_DEV" -n demo get deployment full-deploy -o wide
+kubectl --kubeconfig "$KCFG_DEV" -n demo describe deployment full-deploy | head -40
 
 # 정리
-kubectl delete deployment full-deploy
+kubectl --kubeconfig "$KCFG_DEV" -n demo delete deployment full-deploy
 ```
+
+> 실측 필요: CAP-CKA-007 — day08 dev 로컬 재현 기준 web-frontend Service/Endpoints와 full-deploy 생성 검증 캡처.
 
 </details>
 

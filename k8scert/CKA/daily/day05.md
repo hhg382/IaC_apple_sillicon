@@ -1076,5 +1076,4 @@ kubectl get pod <pod-name> -o yaml | grep -A2 automount
 - [쿠버네티스 공식 문서 — 인증서 서명 요청](https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/) : CSR 리소스 스펙, signerName 목록, 자동 승인 정책.
 - [쿠버네티스 공식 문서 — kubeconfig 구성](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/) : 다중 kubeconfig 파일 병합, KUBECONFIG 환경변수, context·namespace 기본값.
 - [쿠버네티스 공식 문서 — ServiceAccount 토큰 관리](https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/) : TokenRequest API, bound service account token, projected volume.
-- [certification/rbac/](../../certification/) : 이 저장소의 RBAC 심화 자료(aggregated ClusterRole, impersonation, RBAC 감사 로그 분석).
-
+- [certification/](../../../certification/) : 이 저장소의 기술 심화 자료. RBAC 자체는 위 공식 문서를 기준으로 보고, 인증·인가 실습과 연결되는 containerd/CNI/관측 구성은 이 디렉터리의 각 기술 문서에서 확인한다.
