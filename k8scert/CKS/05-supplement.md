@@ -406,32 +406,35 @@ Webhook Admission Controller는 쿠버네티스 1.9에서 GA가 되었다. API �
 
 ### API 요청 처리 순서
 
+```mermaid
+%%{init:{'theme':'base','themeVariables':{'primaryColor':'#ffffff','primaryBorderColor':'#000000','primaryTextColor':'#000000','lineColor':'#000000','fontFamily':'Georgia, serif'}}}%%
+flowchart TD
+  req["클라이언트 요청"]
+  authn["Authentication\n신원 확인"]
+  authz["Authorization\nRBAC 등 권한 확인"]
+  mut["Mutating admission webhooks\n객체 수정 가능"]
+  apival["Kubernetes API validation\n스키마·타입·필수 필드 검증"]
+  val["Validating admission webhooks\n최종 객체 허용 또는 거부"]
+  etcd[("etcd 저장")]
+  req --> authn --> authz --> mut --> apival --> val --> etcd
 ```
-클라이언트 요청
-    |
-Authentication (인증) -- 요청자의 신원 확인 (인증서, 토큰, OIDC 등)
-    |
-Authorization (인가: RBAC 등) -- 요청자가 해당 작업을 수행할 권한이 있는지 확인
-    |
-Mutating Admission Webhooks (변환)  <-- 요청 내용을 수정할 수 있음
-    |                                    예: 사이드카 주입, 기본값 설정
-Object Schema Validation (스키마 검증) -- OpenAPI 스키마 검증
-    |
-Validating Admission Webhooks (검증)  <-- 수정 불가, 허용/거부만 결정
-    |                                      예: privileged 차단, 이미지 정책 검증
-etcd에 저장
-```
+_그림 1. Kubernetes admission 요청 처리 순서._
 
 이 순서의 설계 근거:
-1. Mutating이 먼저 실행되는 이유: webhook이 요청을 수정한 뒤 Validating webhook이 최종 형태를 검증해야 하기 때문이다. 순서가 반대이면 수정된 요청이 검증을 통과하지 못할 수 있다
-2. Schema Validation이 Mutating과 Validating 사이에 있는 이유: Mutating webhook이 잘못된 필드를 추가하는 것을 방지한다
+1. Mutating webhook이 먼저 실행되는 이유: webhook이 요청을 수정한 뒤 Kubernetes API validation과 Validating webhook이 최종 형태를 검증해야 하기 때문이다. 순서가 반대이면 수정된 요청이 검증되지 않은 상태로 저장될 수 있다.
+2. API validation이 Validating webhook보다 먼저 실행되는 이유: 변환된 객체가 Kubernetes API 스키마와 타입 제약을 만족하는지 먼저 확인해야 validating webhook이 정상적인 객체를 기준으로 보안 판단을 할 수 있기 때문이다.
+
+> 공식 문서 기준(2026-06-15 검증): Kubernetes Dynamic Admission Control 문서는 mutating admission webhook이 객체를 수정할 수 있고, validating admission webhook은 변경 후 객체를 검증한다고 설명한다. Admission Webhook Good Practices 문서는 mutating webhook 호출 순서에 의존하지 말고, mutating webhook을 멱등(idempotent)하게 만들며, `reinvocationPolicy`로 webhook이 다시 호출될 수 있음을 고려하라고 안내한다. 최종 상태 강제는 ValidatingAdmissionWebhook 또는 내장 validation으로 수행한다. 참고: <https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/> · <https://kubernetes.io/docs/concepts/cluster-administration/admission-webhooks-good-practices/>
 
 ### 핵심 포인트
 
 - **MutatingAdmissionWebhook**이 **ValidatingAdmissionWebhook**보다 먼저 실행된다
 - Mutating은 요청 객체를 수정할 수 있다 (예: 사이드카 주입, 기본값 설정)
 - Validating은 요청을 수정할 수 없으며, 승인 또는 거부만 한다
-- 같은 종류(Mutating 또는 Validating)의 webhook이 여러 개 있으면, **MutatingWebhookConfiguration 또는 ValidatingWebhookConfiguration 리소스 내 `webhooks` 배열에 선언된 순서**대로 실행된다. 단, API 서버는 같은 우선순위의 webhook 사이에서 이름 알파벳순 보조 정렬을 적용하므로, 실질적으로는 "선언 순서 → 이름 알파벳순 보조 정렬"이 최종 실행 순서가 된다.
+- 같은 종류의 webhook이 여러 개 있을 때, 특히 **mutating webhook 간 호출 순서는 안정적인 보안 계약이 아니다**. API 서버 구현, 여러 `MutatingWebhookConfiguration`, 재호출(reinvocation) 때문에 순서가 달라질 수 있으므로 "선언 순서"나 "이름 알파벳순"에 의존하지 않는다.
+- Mutating webhook은 여러 번 실행되어도 같은 최종 객체가 되도록 **멱등(idempotent)** 하게 작성한다. 예를 들어 sidecar를 주입할 때 이미 주입된 컨테이너가 있으면 다시 추가하지 않아야 한다.
+- `reinvocationPolicy: IfNeeded`가 설정된 mutating webhook은 다른 mutating webhook의 수정 이후 다시 호출될 수 있다. 따라서 webhook은 자신의 변경 전제가 이미 바뀌었을 가능성을 고려해야 한다.
+- "최종 객체가 반드시 privileged가 아니어야 한다"처럼 보안상 불변 조건은 mutating webhook 순서에 맡기지 말고 **ValidatingAdmissionWebhook**에서 마지막에 거부한다.
 - 하나의 webhook이라도 거부하면 전체 요청이 거부된다
 
 ### MutatingWebhookConfiguration 예제

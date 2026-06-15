@@ -341,15 +341,11 @@ kubectl get svc -A | grep -i image-policy
 kubectl get svc -n admission image-policy-webhook
 ```
 
-기대 출력 (예시-환경따라다름, staging에 webhook 서비스 미배포 시 "No resources found"):
-> **예시(참조) — ImagePolicyWebhook:** admission webhook 으로 비허용 레지스트리 이미지를 거부한다(`defaultAllow: false`). 미구성 환경이라 미실측 — 구성 시 비허용 이미지 Pod 가 'image policy webhook backend denied' 로 거부된다.
+검증 결과는 환경 의존이다. staging/dev에 ImagePolicyWebhook 서비스가 배포되어 있지 않으면 결과가 없거나 `No resources found`로 끝난다. 이 정적 보강에서는 클러스터 실측을 수행하지 않았으므로 출력을 삽입하지 않는다.
 
-`kubectl get svc -A | grep -i image-policy` 출력의 각 열이 kubeconfig `server` URL을 결정한다. 실제 출력 예시를 기준으로 필드 매핑을 설명하면 다음과 같다.
+> 실측 필요: CAP-CKS-001 — staging 또는 dev에서 위 두 조회 명령을 실행해 실제 터미널 캡처로 교체한다. 서비스가 없으면 "서비스 없음" 상태와 명령 종료 상태를 함께 캡처한다.
 
-```
-NAMESPACE   NAME                   TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)   AGE
-default     image-policy-webhook   ClusterIP   10.96.45.12   <none>        443/TCP   2d
-```
+`kubectl get svc -A | grep -i image-policy` 출력의 각 열이 kubeconfig `server` URL을 결정한다. 캡처가 확보되면 해당 행의 필드를 다음 기준으로 매핑한다.
 
 - `NAMESPACE` 열 → FQDN의 두 번째 세그먼트: `image-policy-webhook.**default**.svc`
 - `NAME` 열 → FQDN의 첫 번째 세그먼트: `**image-policy-webhook**.default.svc`
