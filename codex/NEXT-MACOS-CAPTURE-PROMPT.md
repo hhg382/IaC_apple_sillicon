@@ -3,11 +3,11 @@
 Use this prompt on a macOS Apple Silicon host that has access to the real tart-based clusters.
 
 ```markdown
-You are resuming the k8scert complete remediation workflow after a STATIC_ONLY Linux pass.
+You are resuming the k8scert reconciled remediation workflow after a STATIC_ONLY Linux branch reconciliation pass.
 
 Repository:
 - Fork: https://github.com/hhg382/IaC_apple_sillicon
-- Branch to continue from: codex/k8scert-complete-remediation-20260615-141648
+- Branch to continue from: codex/k8scert-reconciled-20260615-143719
 
 Start with verification:
 
@@ -27,7 +27,7 @@ Required behavior:
 
 1. Do not fabricate or generate screenshots. Use only genuine macOS Terminal screenshots from `scripts/capture-shot.sh` or an equivalent real capture process.
 2. Do not run destructive tasks on `platform` or `prod`.
-3. Run read-only captures first: CAP-ROOT-001, CAP-ROOT-002, CAP-CKA-001, CAP-CKAD-001, CAP-CKS-001, CAP-KCNA-001.
+3. Read the final reconciled `codex/NEXT-CAPTURE-TASKS.md` before running captures. It contains 27 pending tasks; run P0 read-only tasks before any mutation task.
 4. Run dev/staging mutation tasks only when preconditions are satisfied and cleanup is explicit.
 5. For every successful capture:
    - verify the PNG exists;

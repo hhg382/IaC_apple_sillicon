@@ -6,7 +6,21 @@ Generated: 2026-06-15
 
 Static remediation is ready for a macOS live-capture pass.
 
-This branch is not final learner-release material because real terminal screenshots and live Kubernetes evidence were not captured on this host.
+This reconciled branch is ready for a macOS live-capture pass. It is not final learner-release material because real terminal screenshots and live Kubernetes evidence were not captured on this host.
+
+## Branch Reconciliation Review
+
+The review was rerun against the reconciled tree, not only against one independently generated remediation branch.
+
+| Item | Result |
+|:--|:--|
+| Static branch compared | `origin/codex/k8scert-static-remediation-20260615-134216` at `6cbd34f3d5991d0e153451234246b3f4694c5e46` |
+| Complete branch compared | `origin/codex/k8scert-complete-remediation-20260615-141648` at `af1261ea53a17d3d6cfa886601a8840193cf579b` |
+| Merge base | `0d232334f84d1f0c7be7a5078b6ef4df382dddac` |
+| Direct differing files | 11 |
+| Reconciled capture backlog | 27 pending tasks |
+| Source-file decision | Retained complete branch Markdown hygiene/security cleanups; no valid static source correction was lost. |
+| Report decision | Preserved seven-file complete report suite and integrated unique static `REMEDIATION-REPORT.md` facts into `STATIC-REMEDIATION-REPORT.md`. |
 
 ## Worker Results
 

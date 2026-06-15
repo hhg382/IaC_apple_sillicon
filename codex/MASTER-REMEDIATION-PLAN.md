@@ -5,11 +5,13 @@ Generated: 2026-06-15
 ## Baseline
 
 - Required base commit: `0d232334f84d1f0c7be7a5078b6ef4df382dddac`
-- Integration branch: `codex/k8scert-complete-remediation-20260615-141648`
+- Authoritative reconciliation branch: `codex/k8scert-reconciled-20260615-143719`
+- Compared static branch: `codex/k8scert-static-remediation-20260615-134216`
+- Compared complete branch: `codex/k8scert-complete-remediation-20260615-141648`
 - Fork target: `https://github.com/hhg382/IaC_apple_sillicon`
 - Review mode on this host: `STATIC_ONLY`
 
-This plan continues the completed review branch without restarting blindly. The Linux host cannot perform macOS Terminal captures, tart VM operations, SSH-to-VM checks, or Kubernetes command validation, so the branch separates static source remediation from live capture continuation.
+This plan reconciles the independently diverged static and complete remediation branches without restarting blindly. The Linux host cannot perform macOS Terminal captures, tart VM operations, SSH-to-VM checks, or Kubernetes command validation, so the branch separates static source remediation from live capture continuation.
 
 ## Goals
 
@@ -17,6 +19,7 @@ This plan continues the completed review branch without restarting blindly. The 
 |:--|:--|:--|
 | Preserve the reviewed baseline and create a unique integration branch | DONE | Branch created from `0d232334f84d1f0c7be7a5078b6ef4df382dddac`. |
 | Apply certification-specific static remediation in isolated worktrees | DONE | Six worker commits were created under `/srv/projects/Kube/IaC_apple_sillicon-worktrees/20260615-141648/`. |
+| Reconcile static vs complete branch semantics | DONE | Direct two-tip comparison found 11 differing files; all 27 capture tasks from the static branch were restored and the seven-file complete report suite was preserved. |
 | Fix source-integrity blockers that do not require live capture | DONE | Broken Markdown links, unsafe local mutation wording, root README output fences, and the CKS Day 14 bare output fence were remediated. |
 | Correct high-risk factual claims with official sources | DONE | CKS exam version, admission webhook order, KCNA CNCF status, Cilium kube-proxy replacement, KCSA exam framing, and missing etcd local reference were updated. |
 | Capture real terminal evidence | BLOCKED_ON_ENVIRONMENT | This host is Linux x86_64 and lacks `tart`, `kubectl`, `screencapture`, `osascript`, and kubeconfig files. |
@@ -41,7 +44,7 @@ All workers were static-only. None ran `kubectl`, `tart`, SSH, cluster access, V
 2. Generate the new release reports required by this prompt.
 3. Classify live capability and create capture backlog in the required table schema.
 4. Run allowlist, Markdown, conflict-marker, secret, and `git diff --check` validations.
-5. Commit and push only the integration branch to the authenticated fork.
+5. Commit and push only the reconciled branch to the authenticated fork.
 
 ## State File Decision
 

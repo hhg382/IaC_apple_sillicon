@@ -6,6 +6,19 @@ Generated: 2026-06-15
 
 This branch applies static documentation remediation only. No `kubectl`, `tart`, SSH, cluster access, VM operations, GUI automation, screenshot capture, or generated screenshots were performed.
 
+## Reconciled Static Report Inputs
+
+The earlier static branch included `codex/REMEDIATION-REPORT.md`; the complete branch replaced it with the seven-file report suite. Unique accurate information from the static report was preserved here instead of retaining the duplicate report file:
+
+- Static branch: `codex/k8scert-static-remediation-20260615-134216` at `6cbd34f3d5991d0e153451234246b3f4694c5e46`.
+- Complete branch: `codex/k8scert-complete-remediation-20260615-141648` at `af1261ea53a17d3d6cfa886601a8840193cf579b`.
+- Common review baseline: `0d232334f84d1f0c7be7a5078b6ef4df382dddac`.
+- Files changed by certification: CKA 5, CKAD 5, CKS 5, KCNA 11, KCSA 8, root README 1.
+- Static findings accepted: 35 grouped findings.
+- False positives or narrowed findings: 8 grouped decisions.
+- Partial fixes remaining capture-dependent or intentionally narrow: 9 grouped areas.
+- Live capture tasks restored after reconciliation: 27 pending tasks in `codex/NEXT-CAPTURE-TASKS.md`.
+
 ## Integrated Worker Commits
 
 | Worker | Commit | Files | Result |
@@ -55,3 +68,9 @@ This branch applies static documentation remediation only. No `kubectl`, `tart`,
 Baseline review totals from `codex/FEEDBACK-SUMMARY.md`: HIGH 47 / MED 56 / LOW 13 certification findings across 93 teaching source files.
 
 Static remediation accepted 35 grouped findings. Conservative remaining estimate: HIGH about 32 / MED about 41 / LOW about 9, with most remaining HIGH items capture/live-evidence dependent.
+
+## Rejected During Reconciliation
+
+- `codex/REMEDIATION-REPORT.md` itself was not retained because its unique content is now integrated into this report and the final release report.
+- The complete branch's reduced 15-task capture backlog was rejected as incomplete; the reconciled branch restores all 27 valid pending tasks from the static branch in the final schema.
+- The static branch's unescaped table pipes and base64-looking example encryption key were rejected because they caused Markdown/secret-scan noise; the complete branch's validation-safe forms were retained.
