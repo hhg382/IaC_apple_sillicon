@@ -141,23 +141,27 @@ KCNA 시험은 CKA/CKAD/CKS 같은 실습 기반 시험과 달리 개념 이해�
 
 ### 2-1. Graduated 프로젝트 (시험 빈출)
 
+> 성숙도 기준일: 2026-06-15, 공식 CNCF 프로젝트 페이지 기준. 프로젝트 단계는 시험 시점에 바뀔 수 있으므로 응시 직전에 `cncf.io/projects`에서 다시 확인한다.
+
 | 카테고리 | 프로젝트 | 한줄 설명 |
 |----------|---------|-----------|
 | 오케스트레이션 | **Kubernetes** | 컨테이너 오케스트레이션 표준 |
 | 컨테이너 런타임 | **containerd** | 산업 표준 컨테이너 런타임 |
+| 컨테이너 런타임 | **CRI-O** | K8s 전용 경량 런타임 (Graduated 2023-07-19) |
 | 모니터링 | **Prometheus** | Pull 기반 메트릭 수집 및 알림 |
 | 서비스 메시 | **Linkerd** | 경량 서비스 메시 |
-| 서비스 메시 | **Istio** | Envoy 기반 서비스 메시 (Graduated 2023) |
+| 서비스 메시 | **Istio** | Envoy 기반 서비스 메시 (Graduated 2023-07-12) |
 | 서비스 프록시 | **Envoy** | L4/L7 고성능 프록시 |
 | 네트워크 | **Cilium** | eBPF(커널 소스 수정 없이 커널 내 사용자 정의 프로그램을 안전하게 실행하는 Linux 기술) 기반 네트워킹/보안/관측 |
-| CI/CD | **Argo** | GitOps CD, Workflows, Events, Rollouts |
-| CI/CD | **Flux** | GitOps 지속적 배포 도구 |
+| CI/CD | **Argo** | GitOps CD, Workflows, Events, Rollouts (Graduated 2022-12-06) |
+| CI/CD | **Flux** | GitOps 지속적 배포 도구 (Graduated 2022-11-30) |
 | 패키지 관리 | **Helm** | K8s 패키지 매니저 |
 | 로깅 | **Fluentd** | 통합 로그 수집기 |
 | 트레이싱 | **Jaeger** | 분산 트레이싱 시스템 |
-| 관측 | **OpenTelemetry** | 벤더 중립 관측 프레임워크 |
-| 보안 | **Falco** | 런타임 보안 위협 탐지 |
+| 관측 | **OpenTelemetry** | 벤더 중립 관측 프레임워크 (Graduated 2026-05-11) |
+| 보안 | **Falco** | 런타임 보안 위협 탐지 (Graduated 2024-02-29) |
 | 보안 | **OPA** | 범용 정책 엔진 (Rego 언어) |
+| 보안 | **Kyverno** | K8s 네이티브 정책 엔진 (Graduated 2026-03-16) |
 | 보안 | **TUF** | 소프트웨어 업데이트 보안 프레임워크 |
 | 레지스트리 | **Harbor** | 엔터프라이즈 컨테이너 레지스트리 |
 | 스토리지 | **Rook** | K8s 스토리지 오케스트레이션 (Ceph) |
@@ -172,9 +176,9 @@ KCNA 시험은 CKA/CKAD/CKS 같은 실습 기반 시험과 달리 개념 이해�
 > |----------|---------|------|
 > | 시각화 | **Grafana** | 다중 데이터소스 대시보드. CNCF Graduated 프로젝트가 아니므로 "CNCF Graduated 프로젝트를 고르시오" 문제의 정답이 될 수 없다. 단, Prometheus·Loki와 함께 관측성 스택 구성 요소로 출제된다. |
 
-### 2-2. 주요 Incubating 프로젝트
+### 2-2. 주요 Incubating/혼동 주의 프로젝트
 
-> **주의**: 아래 목록은 KCNA 시험 출제 당시 기준이다. 프로젝트 성숙도는 갱신되므로 응시 전 cncf.io/projects 에서 최신 단계를 확인한다.
+> **주의**: 아래 목록은 2026-06-15 공식 CNCF 프로젝트 페이지 확인 기준이다. 프로젝트 성숙도는 갱신되므로 응시 전 cncf.io/projects 에서 최신 단계를 확인한다. Kyverno, CRI-O, Falco, OpenTelemetry는 더 이상 Incubating으로 외우지 않는다.
 
 | 카테고리 | 프로젝트 | 한줄 설명 |
 |----------|---------|-----------|
@@ -182,8 +186,6 @@ KCNA 시험은 CKA/CKAD/CKS 같은 실습 기반 시험과 달리 개념 이해�
 | 빌드 | **Buildpacks** | 소스코드 → OCI 이미지 자동 빌드 (Incubating) |
 | 네트워크 | **Calico** (참조) | BGP 기반 네트워크 정책 (CNCF 외) |
 | 보안 | **cert-manager** | X.509 인증서(TLS/mTLS에 사용되는 공개 키 기반 디지털 인증서 표준) 자동 발급·갱신 관리 |
-| 보안 | **Kyverno** | K8s 네이티브 정책 엔진 |
-| 런타임 | **CRI-O** | K8s 전용 경량 컨테이너 런타임 |
 | Serverless | **Knative** | K8s 서버리스 프레임워크 |
 | 관측 | **Thanos** | Prometheus 장기 저장 / 고가용성 |
 | 관측 | **Cortex** | 멀티테넌트 Prometheus |

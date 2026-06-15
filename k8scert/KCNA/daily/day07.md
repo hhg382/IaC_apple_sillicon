@@ -458,7 +458,7 @@ Trace (트레이스): 하나의 요청이 거치는 전체 경로
 분산 트레이싱이 주목받기 시작하면서 두 개의 표준 후보가 경쟁했다. **OpenTracing**은 Jaeger를 기반으로 한 벤더 중립 트레이싱 API 표준(CNCF 샌드박스)이었고, **OpenCensus**는 Google 주도의 메트릭·트레이스 통합 라이브러리였다. 애플리케이션 개발자는 두 표준 모두를 고려해야 했고, 라이브러리·벤더는 양쪽을 각각 지원해야 하는 부담이 생겼다. 2019년 CNCF는 이 혼란을 끝내기 위해 두 프로젝트를 통합하여 **OpenTelemetry**를 발표했다. 트레이드오프: 단일 표준으로 수렴한 대신 SDK 설정이 더 복잡해졌고(Receiver·Processor·Exporter 파이프라인 구성 필요), 초기에는 언어별 SDK 성숙도가 달라 채택 속도가 고르지 않았다.
 
 > **OpenTelemetry**란?
-> 메트릭, 로그, 트레이스를 위한 **통합 관측성 프레임워크**이다. OpenTracing + OpenCensus가 합병하여 탄생했다. CNCF **인큐베이팅** 프로젝트이다.
+> 메트릭, 로그, 트레이스를 위한 **통합 관측성 프레임워크**이다. OpenTracing + OpenCensus가 합병하여 탄생했다. 2019-05-07 CNCF에 accepted, 2021-08-26 Incubating, 2026-05-11 Graduated 단계를 거쳤다(공식 CNCF 프로젝트 페이지, 2026-06-15 확인).
 
 ```
 OpenTelemetry 구성
@@ -824,7 +824,7 @@ Jaeger·Zipkin·Tempo는 모두 이 W3C TraceContext 표준(`traceparent` 헤더
 - [ ] Fluent Bit = Fluentd 경량 버전, CNCF 졸업
 - [ ] Loki = "Prometheus의 로그 버전", 라벨만 인덱싱, LogQL
 - [ ] Jaeger = CNCF 졸업, 분산 트레이싱, Uber 개발
-- [ ] OpenTelemetry = 벤더 중립적, 관측성 통합 프레임워크, CNCF 인큐베이팅
+- [ ] OpenTelemetry = 벤더 중립적, 관측성 통합 프레임워크, CNCF Graduated(2026-05-11)
 - [ ] EFK Stack = Elasticsearch + Fluentd + Kibana
 - [ ] ResourceQuota = 네임스페이스별 리소스 총량 제한
 - [ ] LimitRange = Pod/컨테이너별 기본 리소스 설정
@@ -836,7 +836,7 @@ Jaeger·Zipkin·Tempo는 모두 이 W3C TraceContext 표준(`traceparent` 헤더
 - KCNA 시험에서 "Three Pillars of Observability"는 **Metrics, Logs, Traces** 세 단어를 정확히 쓸 것. Prometheus, Grafana 등 도구명으로 답하면 오답 처리된다.
 - Prometheus가 **Pull 기반**이라는 점은 반복 출제된다. "Prometheus pushes metrics"라는 선택지는 오답이다.
 - Fluentd와 Fluent Bit 모두 **CNCF 졸업** 프로젝트이다. 인큐베이팅으로 헷갈리지 않는다.
-- **OpenTelemetry는 CNCF 인큐베이팅**(졸업 아님). Jaeger, Prometheus는 졸업.
+- **OpenTelemetry는 2026-06-15 확인 기준 CNCF Graduated**이다. 과거 인큐베이팅 자료와 혼동하지 않는다.
 - EFK Stack: **E**lasticsearch + **F**luentd + **K**ibana — Kibana는 Grafana가 아니다.
 - ResourceQuota는 **네임스페이스** 단위 제한, LimitRange는 **컨테이너/Pod** 단위 기본값 주입 — 적용 범위가 다르다.
 - PromQL에서 Counter 메트릭을 그냥 쓰면 누적값만 나온다. **rate() 또는 increase()** 로 변화율을 뽑아야 의미 있다.

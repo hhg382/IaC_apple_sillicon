@@ -877,20 +877,20 @@ kubectl get all -n demo
 
 ### 실습 1: Pod, Deployment, Service 관계 분석
 
-demo 네임스페이스의 nginx를 통해 Deployment → ReplicaSet → Pod 계층 구조와 Service 연결을 확인한다.
+demo 네임스페이스의 `nginx-web` demo 스택을 통해 Deployment → ReplicaSet → Pod 계층 구조와 Service 연결을 확인한다.
 
 ```bash
 # Deployment 확인
-kubectl get deployment -n demo nginx -o wide
+kubectl get deployment -n demo nginx-web -o wide
 ```
 
 검증:
 
-![nginx Deployment(-o wide)](images/day03-01-deploy.png)
+![nginx-web Deployment(-o wide)](images/day03-01-deploy.png)
 
 ```bash
 # Deployment가 관리하는 ReplicaSet 확인
-kubectl get replicaset -n demo -l app=nginx
+kubectl get replicaset -n demo -l app=nginx-web
 ```
 
 검증:
@@ -899,7 +899,7 @@ kubectl get replicaset -n demo -l app=nginx
 
 ```bash
 # ReplicaSet이 관리하는 Pod 확인
-kubectl get pods -n demo -l app=nginx -o wide
+kubectl get pods -n demo -l app=nginx-web -o wide
 ```
 
 검증:
@@ -908,15 +908,17 @@ kubectl get pods -n demo -l app=nginx -o wide
 
 ```bash
 # Service와 Endpoints 매핑 확인
-kubectl get svc -n demo nginx
-kubectl get endpoints -n demo nginx
+kubectl get svc -n demo nginx-web
+kubectl get endpoints -n demo nginx-web
 ```
 
 검증:
 
 ![Service Endpoints](images/day03-04-ep.png)
 
-**동작 원리:** Deployment가 ReplicaSet을 생성하고, ReplicaSet이 Pod를 관리한다. Service는 Label Selector(`app=nginx`)로 Pod를 찾아 Endpoints에 등록한다. Pod IP가 변경되어도 Service의 ClusterIP는 고정이므로 안정적인 접근이 가능하다.
+> 실측 필요: CAP-KCNA-002 — dev/demo의 `nginx-web` Deployment, ReplicaSet(`app=nginx-web`), Pod, Service, Endpoints 조회 화면을 현재 명령 기준으로 다시 캡처한다.
+
+**동작 원리:** Deployment가 ReplicaSet을 생성하고, ReplicaSet이 Pod를 관리한다. Service는 Label Selector(`app=nginx-web`)로 Pod를 찾아 Endpoints에 등록한다. Pod IP가 변경되어도 Service의 ClusterIP는 고정이므로 안정적인 접근이 가능하다.
 
 ### 실습 2: DaemonSet과 StatefulSet 비교
 
@@ -949,7 +951,7 @@ kubectl get svc -n demo -o wide
 kubectl get svc -n demo -o custom-columns=NAME:.metadata.name,TYPE:.spec.type,CLUSTER-IP:.spec.clusterIP,PORT:.spec.ports[0].port,NODEPORT:.spec.ports[0].nodePort
 
 # Service DNS 형식 확인 (서비스명.네임스페이스.svc.cluster.local)
-kubectl run dns-test --image=busybox --rm -it --restart=Never -n demo -- nslookup nginx.demo.svc.cluster.local
+kubectl run dns-test --image=busybox --rm -it --restart=Never -n demo -- nslookup nginx-web.demo.svc.cluster.local
 ```
 
 **동작 원리:** ClusterIP는 클러스터 내부에서만 접근 가능한 가상 IP를 할당한다. NodePort는 모든 노드의 지정 포트(30000-32767)로 외부 트래픽을 받아 ClusterIP로 전달한다. DNS 조회 결과는 CoreDNS가 `<서비스명>.<네임스페이스>.svc.cluster.local` 형식으로 반환한다.
@@ -1025,26 +1027,26 @@ KCNA는 객관식이지만, 손으로 직접 오브젝트를 만들어 보면 YA
 
 ### 미니랩 A — 5분 안에 ClusterIP Service 생성
 
-목표: `dev` 클러스터의 `demo` 네임스페이스에서 `app=nginx` 라벨을 가진 Pod에 대한 ClusterIP Service를 생성하고 Endpoints가 등록되는지 확인한다.
+목표: `dev` 클러스터의 `demo` 네임스페이스에서 demo 스택의 `app=nginx-web` 라벨을 가진 Pod에 대한 ClusterIP Service를 생성하고 Endpoints가 등록되는지 확인한다.
 
 ```bash
 # 1. dev 클러스터 kubeconfig 설정
 export KUBECONFIG=~/sideproejct/IaC_apple_sillicon/kubeconfig/dev.yaml
 
-# 2. demo 네임스페이스의 nginx Pod 확인 (라벨 확인)
-kubectl get pods -n demo --show-labels
+# 2. demo 네임스페이스의 nginx-web Pod 확인 (라벨 확인)
+kubectl get pods -n demo -l app=nginx-web --show-labels
 
 # 3. ClusterIP Service 생성 (명령형, imperative 우선)
-kubectl expose deployment nginx -n demo --name=nginx-lab --port=80 --target-port=80 --type=ClusterIP
+kubectl expose deployment nginx-web -n demo --name=nginx-web-lab --port=80 --target-port=80 --type=ClusterIP
 
 # 4. Endpoints 등록 확인 (ENDPOINTS가 <none>이 아닌지 확인)
-kubectl get endpoints nginx-lab -n demo
+kubectl get endpoints nginx-web-lab -n demo
 
 # 5. 정리
-kubectl delete svc nginx-lab -n demo
+kubectl delete svc nginx-web-lab -n demo
 ```
 
-완료 기준: `kubectl get endpoints nginx-lab -n demo` 결과의 ENDPOINTS 컬럼에 Pod IP:80이 하나 이상 등록됨.
+완료 기준: `kubectl get endpoints nginx-web-lab -n demo` 결과의 ENDPOINTS 컬럼에 Pod IP:80이 하나 이상 등록됨.
 
 ### 미니랩 B — 5분 안에 Job 실행하고 완료 확인
 

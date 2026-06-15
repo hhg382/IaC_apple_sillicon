@@ -500,7 +500,7 @@ kubectl --context=dev get pods -n kube-system -l tier=control-plane \
 ### Lab 1.2: Worker Node 구성 요소 확인
 
 **학습 목표:**
-- Worker Node의 3대 핵심 컴포넌트(kubelet, kube-proxy, Container Runtime)를 확인한다.
+- Worker Node의 핵심 컴포넌트(kubelet, Service 라우팅 구현체, Container Runtime)를 확인한다.
 - kubelet의 역할과 설정을 파악한다.
 - Container Runtime Interface(CRI)의 개념과 등장 배경을 이해한다.
 
@@ -618,75 +618,46 @@ sudo cat /var/lib/kubelet/config.yaml | head -30
 - `clusterDNS: 10.96.0.10`: CoreDNS의 Service ClusterIP이다. Pod의 `/etc/resolv.conf`에 이 값이 nameserver로 설정된다.
 - `containerRuntimeEndpoint`: kubelet이 containerd와 통신하는 Unix 소켓 경로이다. CRI gRPC 인터페이스로 통신한다.
 
-**Step 5: kube-proxy 확인**
+**Step 5: Service 라우팅 구현체 확인 — kube-proxy 또는 Cilium**
 
-> **tart-infra 주의사항**: tart-infra 환경은 Cilium이 `KubeProxyReplacement=true` 모드로 동작한다. 이 경우 kube-proxy DaemonSet이 존재하지 않으며, `kubectl get daemonset kube-proxy -n kube-system` 명령을 실행하면 `Error from server (NotFound)`가 반환된다. kube-proxy 대신 Cilium이 서비스 트래픽 라우팅을 eBPF로 직접 처리한다. kube-proxy가 없는 경우에는 아래의 대안 확인 명령으로 Cilium의 KubeProxyReplacement 상태를 확인하여 학습 목표를 대신한다.
->
-> **대안 확인 명령 (Cilium KubeProxyReplacement 상태):**
-> ```bash
-> # Cilium이 kube-proxy 역할을 대체하는지 확인
-> CILIUM_POD=$(kubectl --context=dev get pods -n kube-system -l k8s-app=cilium -o jsonpath='{.items[0].metadata.name}')
-> kubectl --context=dev exec -n kube-system $CILIUM_POD -- cilium status | grep KubeProxy
-> ```
+> **실습 전 확인 필수**: 일반 kubeadm 클러스터에서는 kube-proxy가 DaemonSet으로 실행되어 Service의 ClusterIP를 실제 Pod IP로 라우팅한다. 이 저장소의 문서화된 tart 클러스터는 Cilium kube-proxy replacement 모드를 의도한다. 이 remediation pass는 현재 클러스터 상태를 라이브 확인하지 않았으므로, 학생은 아래 명령으로 현재 상태를 먼저 확인한 뒤 실습을 진행한다.
 
 ```bash
 # SSH 세션을 종료하고 kubectl로 확인
 exit
 
-# kube-proxy는 DaemonSet으로 실행된다
-# tart-infra 환경에서는 Cilium이 KubeProxyReplacement=true로 동작하므로
-# 이 명령이 NotFound를 반환할 수 있다 (위의 대안 확인 명령을 사용한다)
-kubectl --context=dev get daemonset kube-proxy -n kube-system
+# kube-proxy DaemonSet이 존재하는지 확인한다.
+kubectl --context=dev get daemonset kube-proxy -n kube-system --ignore-not-found
+
+# Cilium DaemonSet과 Pod 상태를 확인한다.
+kubectl --context=dev get daemonset cilium -n kube-system
+kubectl --context=dev get pods -n kube-system -l k8s-app=cilium -o wide
+
+# Cilium 설정과 상태에서 kube-proxy replacement 여부를 확인한다.
+kubectl --context=dev get configmap cilium-config -n kube-system -o yaml | grep -i kube-proxy
+CILIUM_POD=$(kubectl --context=dev get pods -n kube-system -l k8s-app=cilium -o jsonpath='{.items[0].metadata.name}')
+kubectl --context=dev exec -n kube-system "$CILIUM_POD" -- cilium status --verbose | grep -i kubeproxy
 ```
 
-**검증 — 기대 출력:**
+> 실측 필요: CAP-KCNA-001 — dev 클러스터에서 kube-proxy DaemonSet 존재 여부, Cilium DaemonSet, `cilium-config`의 kube-proxy replacement 관련 값, `cilium status --verbose`의 kubeproxy 관련 줄을 한 화면에 캡처한다.
 
-> **예시(참조) — NAME         DESIRED   CURRENT   READY   UP-TO:** KCNA 개념/실습 기대 출력. 실측은 KCNA daily(day01~07) 및 본 캡처 참고.
+해석 기준:
+- **kube-proxy replacement 모드**: kube-proxy DaemonSet이 없거나 비활성화되어 있고, Cilium이 eBPF 데이터 경로로 Service 로드밸런싱을 담당한다. Cilium 문서는 kubeadm에서 `addon/kube-proxy`를 건너뛰고 Cilium을 설치하여 kube-proxy를 완전히 대체할 수 있다고 설명한다. 이 모드는 socket-LB 기능에 의존한다.
+- **coexistence 모드**: kube-proxy DaemonSet과 Cilium이 함께 존재한다. 이 경우 kube-proxy가 기본 Service 라우팅을 담당하고, Cilium은 CNI·NetworkPolicy·관측성 기능을 제공하거나 일부 기능만 담당할 수 있다. 이 상태에서 kube-proxy를 임의로 삭제하지 않는다.
+- **환경별 설정 차이**: dev/staging/prod/platform 중 어느 클러스터든 실제 설정이 문서와 다를 수 있다. 재설치, Cilium 버전, kubeadm 옵션, 과거 복구 작업에 따라 kube-proxy가 남아 있을 수 있다.
 
-```bash
-# kube-proxy Pod 확인
-kubectl --context=dev get pods -n kube-system -l k8s-app=kube-proxy -o wide
-```
+Cilium 공식 문서의 kube-proxy-free 안내는 "기존 kube-proxy를 제거하거나 모드를 바꾸면 기존 연결이 끊길 수 있다"는 주의도 함께 둔다. KCNA 실습에서는 모드 전환을 수행하지 않고 관찰만 한다. 출처: https://docs.cilium.io/en/stable/network/kubernetes/kubeproxy-free/ (2026-06-15 확인).
 
-**검증 — 기대 출력:**
+kube-proxy가 DaemonSet으로 실행되는 이유는 모든 노드에서 Service 라우팅 규칙이 필요하기 때문이다. Cilium replacement 모드에서는 같은 목표를 Cilium Agent가 eBPF 프로그램과 BPF map으로 구현한다.
 
-> **예시(참조) — NAME               READY   STATUS    RESTARTS :** KCNA 개념/실습 기대 출력. 실측은 KCNA daily(day01~07) 및 본 캡처 참고.
+**Step 6: Service 라우팅 모드 비교**
 
-kube-proxy가 DaemonSet으로 실행되는 이유: 모든 노드에서 Service의 트래픽을 Pod로 라우팅해야 하므로, 모든 노드에 하나씩 실행되어야 한다. DaemonSet은 새 노드가 추가될 때 자동으로 해당 노드에 Pod를 생성한다.
-
-**Step 6: kube-proxy 모드 확인**
-
-```bash
-# kube-proxy 설정 확인
-kubectl --context=dev get configmap kube-proxy -n kube-system -o yaml | grep mode
-```
-
-**검증 — 기대 출력:**
-
-> **예시(참조) — mode: "":** KCNA 개념/실습 기대 출력. 실측은 KCNA daily(day01~07) 및 본 캡처 참고.
-
-`mode: ""`(빈 문자열)은 기본값인 iptables 모드를 의미한다. kube-proxy의 세 가지 모드를 비교하면 다음과 같다:
-
-```
-kube-proxy 프록시 모드 비교
-====================================
-
-  userspace 모드 (레거시, 거의 사용 안 함)
-  - kube-proxy 프로세스가 직접 트래픽을 포워딩한다.
-  - 모든 패킷이 사용자 공간을 거치므로 성능이 낮다.
-
-  iptables 모드 (기본값)
-  - iptables 규칙으로 트래픽을 라우팅한다.
-  - 커널 공간에서 동작하므로 userspace보다 빠르다.
-  - Service/Endpoint 수가 많아지면 iptables 규칙이 선형 증가하여 성능 저하가 발생한다.
-  - Service 5,000개 이상에서 규칙 업데이트에 수 초 소요될 수 있다.
-
-  IPVS 모드 (대규모 클러스터 권장)
-  - Linux IPVS(IP Virtual Server)를 사용한다.
-  - 해시 테이블 기반이므로 O(1) 시간 복잡도로 라우팅한다.
-  - Service 수가 증가해도 성능이 일정하다.
-  - 다양한 로드밸런싱 알고리즘 지원 (rr, lc, dh, sh, sed, nq).
-```
+| 모드 | 데이터 경로 | 특징 | 이 실습에서의 해석 |
+|:--|:--|:--|:--|
+| kube-proxy userspace | 사용자 공간 kube-proxy 프로세스 | 레거시 방식이며 거의 사용하지 않는다 | 개념 비교용이다 |
+| kube-proxy iptables | Linux netfilter/iptables 규칙 | 기본적이고 널리 쓰이지만 Service/Endpoint 수가 커지면 규칙 업데이트 비용이 커진다 | kube-proxy ConfigMap의 `mode: ""`는 보통 iptables 기본값을 뜻한다 |
+| kube-proxy IPVS | Linux IPVS 커널 모듈 | 해시 테이블 기반 L4 로드밸런싱으로 대규모 Service에 유리하다 | kube-proxy가 존재하는 클러스터에서 설정될 수 있다 |
+| Cilium kube-proxy replacement | eBPF + socket-LB | kube-proxy 없이 Service 로드밸런싱을 수행한다 | 이 저장소 문서화 클러스터가 의도하는 방식이다. 현재 상태는 실습 전에 확인한다 |
 
 **Step 7: Container Runtime 확인 (SSH 접속)**
 
@@ -752,9 +723,9 @@ kubectl --context=dev get pods -n demo -l app=nginx-web
 **확인 문제:**
 1. Worker Node의 3대 컴포넌트는 무엇이며, 각각의 역할은 무엇인가?
 2. kubelet과 Container Runtime은 어떤 인터페이스를 통해 통신하는가? 이 인터페이스의 두 가지 서비스는?
-3. kube-proxy가 DaemonSet으로 실행되는 이유는 무엇인가?
+3. kube-proxy가 DaemonSet으로 실행되는 이유는 무엇이며, Cilium kube-proxy replacement 모드에서는 이 역할을 어디에서 수행하는가?
 4. containerd와 Docker의 관계는 무엇인가? Kubernetes에서 Docker 지원이 중단된 이유는?
-5. kube-proxy의 iptables 모드와 IPVS 모드의 성능 차이는 무엇인가?
+5. kube-proxy의 iptables 모드, IPVS 모드, Cilium eBPF replacement 모드의 차이는 무엇인가?
 6. kubelet의 cgroupDriver가 containerd와 동일해야 하는 이유는?
 
 **관련 KCNA 시험 주제:** Kubernetes Fundamentals — Node Components, Container Runtime Interface (CRI)
