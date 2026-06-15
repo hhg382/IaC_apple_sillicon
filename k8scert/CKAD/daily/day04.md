@@ -819,11 +819,11 @@ EOF
 kubectl exec vol-share -n demo -c nginx -- curl -s localhost
 ```
 
-**예상 출력:**
-```html
-<!-- dev 실측 (cap-ckad-d04 ns) -->
-<h1>tart-infra dev cluster</h1>
-```
+**캡처 대기:**
+
+`curl -s localhost`는 `writer` 컨테이너가 shared emptyDir에 쓴 nginx index 내용을 반환해야 한다. 출력 본문은 텍스트로 옮기지 않고 실제 터미널 캡처로 추가한다.
+
+> 실측 필요: CAP-CKAD-002 — `kubectl exec vol-share -n demo -c nginx -- curl -s localhost` 실행 화면과 `<h1>tart-infra dev cluster</h1>` 응답을 캡처한다.
 
 **동작 원리:** emptyDir은 Pod가 노드에 스케줄될 때 빈 디렉토리로 생성되며, Pod 내 모든 컨테이너가 공유할 수 있다. Pod가 삭제되면 emptyDir 데이터도 함께 삭제된다. PVC와 달리 영속성이 없으므로 임시 데이터 교환에만 사용한다.
 
@@ -840,7 +840,32 @@ kubectl delete pod vol-share -n demo
 
 ---
 
-## 시험 팁
+## 5. 자가점검
+
+<details>
+<summary>문제 1 — Job의 `completions`와 `parallelism`을 같은 값으로 두면 무엇이 보장되는가?</summary>
+
+동시에 실행할 Pod 수(`parallelism`)와 성공 완료 목표(`completions`)가 같으면 한 번의 배치에서 목표 개수만큼 Pod를 병렬 실행해 모두 성공할 때 Job이 Complete가 된다. 둘은 독립 필드이므로 `parallelism`만 늘려도 완료 목표가 자동으로 늘지는 않는다.
+
+</details>
+
+<details>
+<summary>문제 2 — CronJob에서 `concurrencyPolicy: Forbid`는 이미 실행 중인 Job을 종료하는가?</summary>
+
+종료하지 않는다. `Forbid`는 이전 Job이 아직 실행 중이면 다음 스케줄의 새 Job 생성을 건너뛴다. 이미 실행 중인 Job을 중단해야 하면 해당 Job을 직접 삭제해야 한다.
+
+</details>
+
+<details>
+<summary>문제 3 — Ambassador와 Adapter 패턴을 YAML 작성 관점에서 어떻게 구분하는가?</summary>
+
+Ambassador는 애플리케이션 대신 외부 서비스와 통신하는 프록시 컨테이너이므로 메인 컨테이너가 `localhost:<proxy-port>`로 접근한다. Adapter는 메인 컨테이너의 로그나 메트릭을 표준 형식으로 변환하므로 공유 볼륨이나 localhost endpoint를 읽어 변환 결과를 노출한다.
+
+</details>
+
+---
+
+## 6. 시험 팁
 
 CKAD 실기에서 이 장의 주제가 자주 나오는 함정 패턴을 정리한다.
 
@@ -854,7 +879,14 @@ CKAD 실기에서 이 장의 주제가 자주 나오는 함정 패턴을 정리�
 
 ---
 
-## 더 읽을거리
+## 7. 이전/다음 학습
+
+- 이전: [Day 3 — Volume/Job/CronJob 기본](day03.md)에서 emptyDir, Job, CronJob의 기본 필드를 먼저 확인한다.
+- 다음: [Day 5 — Deployment 기본](day05.md)에서 오늘 만든 배치/멀티컨테이너 감각을 장기 실행 워크로드 업데이트로 확장한다.
+
+---
+
+## 8. 더 읽을거리
 
 공식 문서와 레퍼런스 링크다. 시험 중에도 접근 가능한 공식 문서를 익혀두면 YAML 필드를 검색하는 시간이 단축된다.
 

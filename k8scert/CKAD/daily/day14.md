@@ -77,12 +77,13 @@ immutable: true                # 불변 설정 -> 수정 불가
 ```bash
 # 수정 시도 -> 에러
 kubectl edit configmap app-config
-# error: configmaps "app-config" is immutable
 
 # 삭제 후 재생성
 kubectl delete configmap app-config
 kubectl create configmap app-config --from-literal=DB_HOST=new-postgres
 ```
+
+> 실측 필요: CAP-CKAD-003 — immutable ConfigMap의 수정 실패 화면을 캡처한다. 오류 문구는 캡처 아래 해석으로만 요약하고 출력 텍스트를 코드블록에 쓰지 않는다.
 
 **Immutable ConfigMap 버전 관리 패턴**
 
@@ -393,7 +394,7 @@ kubectl apply -f projected-pod.yaml
 kubectl exec projected-pod -- ls /etc/config/
 ```
 
-기대 출력:
+검증 캡처:
 ![ConfigMap 의 키 목록(app.conf/credentials/token)](images/day14-01-keys.png)
 
 ```bash
@@ -430,7 +431,7 @@ kubectl exec projected-pod -- cat /etc/config/token | cut -d'.' -f2 | base64 -d 
 ## 3. 실전 시험 문제 (12문제)
 
 > **실습 전제**: `exam` 네임스페이스가 존재해야 한다. `kubectl create namespace exam --kubeconfig ~/sideproejct/IaC_apple_sillicon/kubeconfig/dev.yaml`
-> 이 섹션의 `기대 출력:` 블록은 예상 결과 텍스트다. CLAUDE.md §4① 규약에 따라 실제 터미널 스크린샷으로 교체가 필요하다(미캡처). 직접 실습 시 dev 클러스터에서 명령을 실행하고 출력을 눈으로 대조한다.
+> 이 섹션의 검증은 실제 터미널 캡처가 있는 항목과 미캡처 항목이 섞여 있다. 미캡처 항목은 아래 CAP-CKAD 작업으로 남기며, 출력 텍스트를 새로 작성하지 않는다.
 
 ### 시험 환경 설정
 
@@ -852,14 +853,13 @@ kubectl create secret docker-registry reg-cred \
 ```bash
 # Secret 타입 검증
 kubectl get secret reg-cred -n exam -o jsonpath='{.type}'
-# 기대: kubernetes.io/dockerconfigjson
 
 kubectl describe secret reg-cred -n exam
 # .dockerconfigjson 키가 존재하고 크기(bytes)가 0이 아닌지 확인한다
 ```
 
-기대 출력:
-> (미캡처 — 추후 실측 캡처 예정: reg-cred Secret 타입 및 describe 결과)
+캡처 대기:
+> 실측 필요: CAP-CKAD-004 — `reg-cred` Secret 타입과 `.dockerconfigjson` 키 존재 여부를 같은 캡처 또는 연속 캡처로 확인한다.
 
 ```yaml
 apiVersion: v1
@@ -1192,7 +1192,7 @@ kubectl delete secret <name>
 
 ---
 
-## 7. 복습 체크리스트
+## 7. 자가점검
 
 - [ ] Immutable ConfigMap/Secret의 장점과 제한을 안다
 
@@ -1369,8 +1369,9 @@ kubectl run mini-pod --image=nginx:1.25 -n exam --dry-run=client -o yaml > /tmp/
 ```bash
 kubectl apply -f /tmp/mini-pod.yaml
 kubectl exec mini-pod -n exam -- cat /etc/mini/key
-# 기대: day14
 ```
+
+> 실측 필요: CAP-CKAD-005 — 미니랩 A의 `/etc/mini/key` 확인 결과가 `mini-config`의 값과 일치하는 화면을 캡처한다.
 
 </details>
 
@@ -1406,13 +1407,13 @@ kubectl run mini-sec --image=busybox:1.36 -n exam \
 ```bash
 kubectl apply -f /tmp/mini-sec.yaml
 kubectl logs mini-sec -n exam
-# 기대: abc123
 
 kubectl create configmap mini-immutable --from-literal=MODE=prod -n exam
 kubectl patch configmap mini-immutable -n exam --type merge -p '{"immutable": true}'
 kubectl edit configmap mini-immutable -n exam
-# 기대 오류: configmaps "mini-immutable" is immutable
 ```
+
+> 실측 필요: CAP-CKAD-006 — 미니랩 B에서 Secret 환경 변수 로그와 immutable ConfigMap 수정 실패 화면을 캡처한다.
 
 </details>
 
@@ -1427,7 +1428,14 @@ kubectl edit configmap mini-immutable -n exam
 
 ---
 
-## 10. 더 읽을거리
+## 10. 이전/다음 학습
+
+- 이전: [Day 13 — ConfigMap/Secret 기본](day13.md)에서 `--from-literal`, `--from-file`, `data`·`stringData` 조회 방식을 복습한다.
+- 다음: [CKAD 모의 문제](../03-exam-questions.md)에서 ConfigMap/Secret, projected volume, immutable 오류 처리 문제를 시간 제한으로 다시 푼다.
+
+---
+
+## 11. 더 읽을거리
 
 - [Kubernetes 공식 문서 — ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/)
 - [Kubernetes 공식 문서 — Secrets](https://kubernetes.io/docs/concepts/configuration/secret/)

@@ -548,7 +548,7 @@ kubectl explain pod.spec.volumes.emptyDir
 
 ---
 
-## 6. 복습 체크리스트
+## 6. 자가점검
 
 - [ ] Init Container와 Sidecar Container의 차이를 설명할 수 있다
 - [ ] Sidecar, Ambassador, Adapter 패턴을 각각 한 문장으로 설명할 수 있다
@@ -836,3 +836,18 @@ kubectl delete pod init-demo sidecar-demo -n demo
 
 검증:
 ![멀티 Pod 삭제](images/day02-04-delete.png)
+
+---
+
+## 8. 이전/다음 학습
+
+- 이전: [Day 1 — Pod와 컨테이너 이미지 기본](day01.md)에서 단일 컨테이너 Pod 생성과 image pull 동작을 먼저 확인한다.
+- 다음: [Day 3 — Volume/Job/CronJob 기본](day03.md)에서 Day 2의 multi-container 볼륨 공유 개념을 emptyDir, Job, CronJob 실습으로 확장한다.
+
+---
+
+## 9. 더 읽을거리
+
+- [Kubernetes 공식 — Init Containers](https://kubernetes.io/docs/concepts/workloads/pods/init-containers/): Init Container 실행 순서, 재시도, resource 계산 방식.
+- [Kubernetes 공식 — Pods](https://kubernetes.io/docs/concepts/workloads/pods/): Pod 내부 네트워크·스토리지 공유 모델.
+- [Kubernetes 블로그 — Multi-Container Pod Design Patterns](https://kubernetes.io/blog/2015/06/the-distributed-system-toolkit-patterns/): Sidecar·Ambassador·Adapter 패턴 원문.

@@ -23,40 +23,46 @@ tart-infra는 4개의 클러스터로 구성되어 있다. 본 실습에서는 �
 
 tart-infra는 이 문제를 해결하기 위해 4개의 독립 클러스터를 사용한다.
 
+아래 명령은 반드시 저장소 루트에서 실행한다. 문서를 `k8scert/CKAD/` 아래에서 열어 보고 있더라도, kubeconfig와 manifests 경로는 저장소 루트 기준이다.
+
 ```bash
-# dev 클러스터 kubeconfig 설정
-export KUBECONFIG=kubeconfig/dev.yaml
+# 저장소 루트와 dev 클러스터 kubeconfig 설정
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+export KUBECONFIG="$REPO_ROOT/kubeconfig/dev.yaml"
 
 # 클러스터 연결 확인
-kubectl cluster-info
-kubectl get nodes -o wide
+kubectl --kubeconfig "$KUBECONFIG" cluster-info
+kubectl --kubeconfig "$KUBECONFIG" get nodes -o wide
 
 # 현재 컨텍스트 확인
-kubectl config current-context
+kubectl --kubeconfig "$KUBECONFIG" config current-context
 ```
 
 **검증:**
 
 ```bash
-kubectl cluster-info
+kubectl --kubeconfig "$KUBECONFIG" cluster-info
 ```
 
 ![cluster-info(dev 실측)](images/m04-clusterinfo.png)
 
 ```bash
-kubectl get nodes -o wide
+kubectl --kubeconfig "$KUBECONFIG" get nodes -o wide
 ```
 
 ![get nodes -o wide(dev 실측)](images/m04-nodes.png)
+
+> 실측 필요: CAP-CKAD-001 — 저장소 루트에서 `REPO_ROOT`, `KUBECONFIG`, `cluster-info`, `get nodes -o wide`, `current-context`가 한 화면에서 확인되는 preflight 캡처를 추가한다.
 
 **트러블슈팅 — 클러스터 연결 실패:**
 
 ```bash
 # 연결 거부 시 kubeconfig 경로 확인
-ls -la kubeconfig/dev.yaml
+ls -la "$KUBECONFIG"
 
 # 인증서 만료 확인
-kubectl cluster-info --kubeconfig=kubeconfig/dev.yaml 2>&1
+kubectl --kubeconfig "$KUBECONFIG" cluster-info 2>&1
 # "Unable to connect to the server: x509: certificate has expired" → 인증서 갱신 필요
 
 # VM 상태 확인 (tart 기반 인프라)
