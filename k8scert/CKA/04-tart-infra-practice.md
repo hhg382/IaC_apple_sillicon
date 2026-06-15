@@ -3,7 +3,7 @@
 > 이 문서는 tart-infra 환경의 4개 Kubernetes 클러스터(platform/dev/staging/prod)를 활용하여 CKA 시험의 모든 도메인을 실전 수준으로 훈련하는 종합 실습 가이드이다.
 > 모든 실습은 실제 인프라 구성 요소(Cilium CNI, Istio 서비스 메시, Prometheus/Grafana 모니터링, ArgoCD/Jenkins CI/CD, 데모 애플리케이션)를 대상으로 진행한다.
 > CKA 시험은 100% 실기(hands-on) 시험이므로, 각 실습은 직접 명령어를 입력하고 결과를 확인하는 방식으로 구성한다.
-> 모든 실습 단계에는 검증 명령어와 기대 출력(`text` 블록)을 포함하여 실습 결과를 즉시 확인할 수 있도록 한다.
+> 모든 실습 단계는 검증 명령어와 실제 터미널 캡처를 기준으로 확인한다. 아직 캡처하지 못한 항목은 `실측 필요` 표식으로 남긴다.
 
 ### 이 문서의 등장 배경
 
@@ -60,8 +60,10 @@ kube-controller-manager의 `--cluster-cidr` 플래그(예: 10.10.0.0/16)는 클�
 | staging | 2 | 2 CPU / 4 GB | worker1: 2 CPU / 8 GB | 10.30.0.0/16 | 10.98.0.0/16 |
 | prod | 3 | 2 CPU / 3 GB | worker1: 2 CPU / 8 GB, worker2: 2 CPU / 8 GB | 10.40.0.0/16 | 10.99.0.0/16 |
 
-- **SSH 접속**: `admin` / `admin`
-- **kubeconfig 위치**: `kubeconfig/` 디렉토리
+- **SSH 접속**: `ssh dev-master`, `ssh staging-worker1` 같은 VM 이름 별칭을 사용한다.
+- **kubeconfig 위치**: `kubeconfig/` 디렉토리. 실습 명령은 저장소 루트에서 `--kubeconfig "$REPO_ROOT/kubeconfig/<cluster>.yaml"` 형태를 우선한다.
+
+**실습 안전 정책**: `platform`과 `prod`는 기본적으로 관찰/읽기 전용이다. node label/taint, drain/uncordon, Static Pod 생성·삭제, etcd restore, kubelet 중지 같은 변경 실습은 `dev` 또는 `staging`에서만 수행한다. 시험 문항이 `prod` 컨텍스트를 사용하더라도 이는 시험장의 가상 컨텍스트 이름이며, 이 저장소에서 로컬로 재현할 때는 아래 각 절의 dev/staging 대체 명령을 사용한다.
 
 ### 데모 애플리케이션 (dev 클러스터, demo 네임스페이스)
 
@@ -163,47 +165,44 @@ kubeconfig는 kubectl이 API Server에 접속하기 위한 인증 정보, 클러
 tart-infra의 4개 클러스터에 접근하기 위해 kubeconfig를 설정하는 것이 모든 실습의 출발점이다.
 
 ```bash
+# 저장소 루트 기준으로 kubeconfig 경로 고정
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+KCFG_PLATFORM="$REPO_ROOT/kubeconfig/platform.yaml"
+KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"
+KCFG_STAGING="$REPO_ROOT/kubeconfig/staging.yaml"
+KCFG_PROD="$REPO_ROOT/kubeconfig/prod.yaml"
+
 # kubeconfig 디렉토리 확인
-ls -la kubeconfig/
+ls -la "$REPO_ROOT/kubeconfig/"
 
-# KUBECONFIG 환경변수 설정 (여러 kubeconfig 병합)
-export KUBECONFIG=kubeconfig/platform.yaml:kubeconfig/dev.yaml:kubeconfig/staging.yaml:kubeconfig/prod.yaml
-
-# 사용 가능한 컨텍스트 확인
-kubectl config get-contexts
-
-# 출력 예시:
-# CURRENT   NAME       CLUSTER    AUTHINFO       NAMESPACE
-# *         platform   platform   platform-admin
-#           dev        dev        dev-admin
-#           staging    staging    staging-admin
-#           prod       prod       prod-admin
+# 클러스터별 kubeconfig가 로드되는지 확인
+for cluster in platform dev staging prod; do
+  kubectl --kubeconfig "$REPO_ROOT/kubeconfig/${cluster}.yaml" config current-context
+done
 ```
+
+> 실측 필요: CAP-CKA-001 — 저장소 루트 기준 kubeconfig 4종 로드 및 current-context 확인 캡처.
 
 ### 클러스터별 노드 상태 확인
 
 ```bash
 # 모든 클러스터의 노드 상태 일괄 확인
-for ctx in platform dev staging prod; do
+for cluster in platform dev staging prod; do
   echo "============================================"
-  echo "  클러스터: $ctx"
+  echo "  클러스터: $cluster"
   echo "============================================"
-  kubectl --context=$ctx get nodes -o wide
+  kubectl --kubeconfig "$REPO_ROOT/kubeconfig/${cluster}.yaml" get nodes -o wide
   echo ""
 done
-
-# 출력 예시 (platform):
-# NAME              STATUS   ROLES           AGE   VERSION   INTERNAL-IP    OS-IMAGE             KERNEL-VERSION   CONTAINER-RUNTIME
-# platform-master   Ready    control-plane   30d   v1.31.x   192.168.x.10   Ubuntu 22.04 LTS     6.x.x            containerd://1.7.x
-# platform-worker1  Ready    <none>          30d   v1.31.x   192.168.x.11   Ubuntu 22.04 LTS     6.x.x            containerd://1.7.x
-# platform-worker2  Ready    <none>          30d   v1.31.x   192.168.x.12   Ubuntu 22.04 LTS     6.x.x            containerd://1.7.x
 ```
 
 ### SSH 접속 테스트
 
 ```bash
-# master 노드에 SSH 접속 (admin/admin)
-ssh admin@<platform-master-ip>
+# platform master 노드에 SSH 접속 (관찰 전용)
+ssh platform-master
 
 # 접속 후 kubelet 상태 확인
 sudo systemctl status kubelet
@@ -217,7 +216,6 @@ ls -la /etc/kubernetes/manifests/
 # 나가기
 exit
 ```
-
 ### CKA 시험 팁 — 시작 전 필수 설정
 
 CKA 시험 환경에서 반드시 설정해야 할 alias 및 자동완성 설정이다. 시험 시작 후 가장 먼저 수행하라.
@@ -374,8 +372,9 @@ done
 
 #### 실습 전제
 
-- platform 클러스터가 가동 중이어야 하며, kubeconfig는 `~/sideproejct/IaC_apple_sillicon/kubeconfig/platform.yaml` 에 있다(`--context=platform` 은 이 kubeconfig 로드 시의 컨텍스트 이름).
-- master 노드 SSH는 `ssh platform-master` 별칭으로 비밀번호 없이 접속된다(키 `~/.ssh/tart_k8scert`). 아래의 `ssh admin@<platform-master-ip>` 는 이 별칭으로 대체 가능하다.
+- platform 클러스터가 가동 중이어야 하며, 이 절은 **관찰 전용**이다. 컨트롤 플레인 Static Pod 매니페스트를 수정하거나 삭제하지 않는다.
+- 앞 절의 `REPO_ROOT`/`KCFG_PLATFORM` 변수를 사용한다. 새 터미널이면 먼저 `REPO_ROOT="$(git rev-parse --show-toplevel)"`, `cd "$REPO_ROOT"`, `KCFG_PLATFORM="$REPO_ROOT/kubeconfig/platform.yaml"` 를 실행한다.
+- master 노드 SSH는 `ssh platform-master` 별칭으로 비밀번호 없이 접속된다(키 `~/.ssh/tart_k8scert`).
 
 #### 등장 배경
 
@@ -387,40 +386,29 @@ kubeadm은 이 문제를 Static Pod로 해결했다. Static Pod는 kubelet이 `/
 
 ```bash
 # platform 클러스터의 kube-system 네임스페이스에서 컨트롤 플레인 Pod 확인
-kubectl --context=platform get pods -n kube-system -o wide | grep -E "(apiserver|controller-manager|scheduler|etcd)"
-
-# 출력 예시:
-# etcd-platform-master                      1/1     Running   0   30d   192.168.x.10   platform-master
-# kube-apiserver-platform-master             1/1     Running   0   30d   192.168.x.10   platform-master
-# kube-controller-manager-platform-master    1/1     Running   0   30d   192.168.x.10   platform-master
-# kube-scheduler-platform-master             1/1     Running   0   30d   192.168.x.10   platform-master
+kubectl --kubeconfig "$KCFG_PLATFORM" get pods -n kube-system -o wide | grep -E "(apiserver|controller-manager|scheduler|etcd)"
 ```
+
+> 실측 필요: CAP-CKA-002 — platform 컨트롤 플레인 Static Pod 목록 관찰 캡처.
 
 #### Step 2: SSH로 Static Pod 매니페스트 확인
 
 ```bash
 # master 노드에 SSH 접속
-ssh admin@<platform-master-ip>
+ssh platform-master
 
 # Static Pod 매니페스트 디렉토리 확인
 ls -la /etc/kubernetes/manifests/
 
-# 출력 예시:
-# -rw------- 1 root root 3.8K  etcd.yaml
-# -rw------- 1 root root 3.2K  kube-apiserver.yaml
-# -rw------- 1 root root 2.9K  kube-controller-manager.yaml
-# -rw------- 1 root root 1.4K  kube-scheduler.yaml
-
 # kubelet 설정에서 staticPodPath 확인
 sudo cat /var/lib/kubelet/config.yaml | grep staticPodPath
-# 출력: staticPodPath: /etc/kubernetes/manifests
 ```
 
 #### Step 3: kube-apiserver 설정 분석
 
 ```bash
 # kube-apiserver의 주요 설정 플래그 확인
-kubectl --context=platform -n kube-system get pod kube-apiserver-platform-master -o yaml | grep -A 80 "spec:" | grep -- "--"
+kubectl --kubeconfig "$KCFG_PLATFORM" -n kube-system get pod kube-apiserver-platform-master -o yaml | grep -A 80 "spec:" | grep -- "--"
 
 # 주요 확인 항목:
 # --advertise-address=192.168.x.10
@@ -442,7 +430,7 @@ sudo cat /etc/kubernetes/manifests/kube-apiserver.yaml
 
 ```bash
 # kube-controller-manager의 주요 설정 확인
-kubectl --context=platform -n kube-system get pod kube-controller-manager-platform-master -o yaml | grep -- "--"
+kubectl --kubeconfig "$KCFG_PLATFORM" -n kube-system get pod kube-controller-manager-platform-master -o yaml | grep -- "--"
 
 # 주요 확인 항목:
 # --cluster-cidr=10.10.0.0/16                   ← platform의 Pod CIDR
@@ -458,7 +446,7 @@ kubectl --context=platform -n kube-system get pod kube-controller-manager-platfo
 
 ```bash
 # kube-scheduler 설정 확인
-kubectl --context=platform -n kube-system get pod kube-scheduler-platform-master -o yaml | grep -- "--"
+kubectl --kubeconfig "$KCFG_PLATFORM" -n kube-system get pod kube-scheduler-platform-master -o yaml | grep -- "--"
 
 # 주요 확인 항목:
 # --authentication-kubeconfig=/etc/kubernetes/scheduler.conf
@@ -472,7 +460,7 @@ kubectl --context=platform -n kube-system get pod kube-scheduler-platform-master
 
 ```bash
 # etcd 설정 확인
-kubectl --context=platform -n kube-system get pod etcd-platform-master -o yaml | grep -- "--"
+kubectl --kubeconfig "$KCFG_PLATFORM" -n kube-system get pod etcd-platform-master -o yaml | grep -- "--"
 
 # 주요 확인 항목:
 # --data-dir=/var/lib/etcd
@@ -501,8 +489,8 @@ kubectl --context=platform -n kube-system get pod etcd-platform-master -o yaml |
 
 #### 실습 전제
 
-- platform 클러스터가 가동 중이고, kubeconfig가 `~/sideproejct/IaC_apple_sillicon/kubeconfig/platform.yaml` 에 있다(`--context=platform`).
-- master 노드 SSH는 `ssh platform-master` 별칭으로 접속된다(아래 `ssh admin@<platform-master-ip>` 대체 가능).
+- staging 클러스터가 가동 중이고, kubeconfig는 `KCFG_STAGING="$REPO_ROOT/kubeconfig/staging.yaml"` 로 지정한다. etcd 백업/복구는 클러스터 상태에 직접 영향을 줄 수 있으므로 platform/prod가 아니라 staging에서 수행한다.
+- master 노드 SSH는 `ssh staging-master` 별칭으로 접속된다.
 - 인증서 경로의 의미: `/etc/kubernetes/pki/etcd/ca.crt` 는 etcd 서버 인증서를 검증하는 **CA 인증서**, `server.crt`/`server.key` 는 etcdctl이 etcd에 자신을 mTLS(양방향 TLS — 서버와 클라이언트가 서로 인증서로 신원을 증명하는 방식)로 증명하는 **클라이언트 인증서/키**다. 백업 명령에서 이 세 파일을 `--cacert`/`--cert`/`--key` 로 넘기는 이유다.
 
 #### 등장 배경
@@ -527,22 +515,17 @@ etcd 스냅샷의 내부 메커니즘은 다음과 같다:
 
 ```bash
 # etcd Pod의 YAML에서 인증서 관련 설정 추출
-kubectl --context=platform -n kube-system get pod etcd-platform-master -o yaml | \
+kubectl --kubeconfig "$KCFG_STAGING" -n kube-system get pod etcd-staging-master -o yaml | \
   grep -E "(--cert-file|--key-file|--trusted-ca-file|--listen-client-urls|--data-dir)"
-
-# 출력 예시:
-# - --cert-file=/etc/kubernetes/pki/etcd/server.crt
-# - --key-file=/etc/kubernetes/pki/etcd/server.key
-# - --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
-# - --listen-client-urls=https://127.0.0.1:2379,https://192.168.x.10:2379
-# - --data-dir=/var/lib/etcd
 ```
+
+> 실측 필요: CAP-CKA-003 — staging etcd Pod 인증서 경로, snapshot save/status/restore, kube-system 정상화 캡처.
 
 #### Step 2: SSH로 master 노드 접속 후 etcd 백업
 
 ```bash
-# platform master 노드에 SSH 접속
-ssh admin@<platform-master-ip>
+# staging master 노드에 SSH 접속
+ssh staging-master
 
 # etcdctl 설치 확인
 ETCDCTL_API=3 etcdctl version
@@ -554,13 +537,6 @@ ETCDCTL_API=3 etcdctl \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
   --key=/etc/kubernetes/pki/etcd/server.key \
   member list -w table
-
-# 출력 예시:
-# +------------------+---------+------------------+-------------------------+-------------------------+------------+
-# |        ID        | STATUS  |      NAME        |       PEER ADDRS        |      CLIENT ADDRS       | IS LEARNER |
-# +------------------+---------+------------------+-------------------------+-------------------------+------------+
-# | xxxxxxxxxxxxxxxx | started | platform-master  | https://192.168.x.10:... | https://192.168.x.10:... |      false |
-# +------------------+---------+------------------+-------------------------+-------------------------+------------+
 ```
 
 #### Step 3: etcd 스냅샷 생성
@@ -570,34 +546,24 @@ ETCDCTL_API=3 etcdctl \
 sudo mkdir -p /opt/etcd-backup
 
 # etcd 스냅샷 저장
-ETCDCTL_API=3 etcdctl snapshot save /opt/etcd-backup/etcd-snapshot-$(date +%Y%m%d-%H%M%S).db \
+sudo env ETCDCTL_API=3 etcdctl snapshot save /opt/etcd-backup/etcd-snapshot-$(date +%Y%m%d-%H%M%S).db \
   --endpoints=https://127.0.0.1:2379 \
   --cacert=/etc/kubernetes/pki/etcd/ca.crt \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
   --key=/etc/kubernetes/pki/etcd/server.key
-
-# 출력 예시:
-# Snapshot saved at /opt/etcd-backup/etcd-snapshot-20260319-143022.db
 ```
 
 #### Step 4: 백업 무결성 검증
 
 ```bash
 # 스냅샷 상태 확인 (테이블 형식)
-ETCDCTL_API=3 etcdctl snapshot status /opt/etcd-backup/etcd-snapshot-*.db --write-table
-
-# 출력 예시:
-# +----------+----------+------------+------------+
-# |   HASH   | REVISION | TOTAL KEYS | TOTAL SIZE |
-# +----------+----------+------------+------------+
-# | 5d26cae3 |   125432 |       1287 |   4.2 MB   |
-# +----------+----------+------------+------------+
+sudo env ETCDCTL_API=3 etcdctl snapshot status /opt/etcd-backup/etcd-snapshot-*.db --write-out=table
 
 # 스냅샷 파일 크기 확인
 ls -lh /opt/etcd-backup/
 
 # JSON 형식으로 상태 확인
-ETCDCTL_API=3 etcdctl snapshot status /opt/etcd-backup/etcd-snapshot-*.db -w json | python3 -m json.tool
+sudo env ETCDCTL_API=3 etcdctl snapshot status /opt/etcd-backup/etcd-snapshot-*.db -w json | python3 -m json.tool
 ```
 
 #### Step 5: CKA 시험용 간결한 백업 명령어
@@ -613,7 +579,7 @@ ETCDCTL_API=3 etcdctl snapshot save /tmp/etcd-backup.db \
   --key=/etc/kubernetes/pki/etcd/server.key
 
 # 검증
-ETCDCTL_API=3 etcdctl snapshot status /tmp/etcd-backup.db --write-table
+ETCDCTL_API=3 etcdctl snapshot status /tmp/etcd-backup.db --write-out=table
 ```
 
 #### 트러블슈팅: etcd 백업 실패 시나리오
@@ -659,7 +625,7 @@ etcd 데이터 디렉토리(`/var/lib/etcd`)가 삭제되면 다음과 같은 �
 
 ```bash
 # 복구 전 현재 클러스터 상태를 기록해 둔다
-ssh admin@<platform-master-ip>
+ssh staging-master
 
 # 현재 네임스페이스 목록
 kubectl get namespaces > /tmp/before-restore-ns.txt
@@ -672,26 +638,20 @@ kubectl get pods --all-namespaces > /tmp/before-restore-pods.txt
 #### Step 2: etcd 서비스 중지 및 복구
 
 ```bash
-# 주의: 이 실습은 클러스터에 영향을 미치므로, platform 클러스터의 비사용 시간에 수행하라.
+# 주의: 이 실습은 클러스터에 영향을 미치므로, staging 클러스터에서만 수행한다.
 
 # 1. etcd Static Pod 매니페스트를 임시로 이동하여 etcd 중지
 sudo mv /etc/kubernetes/manifests/etcd.yaml /tmp/etcd.yaml.bak
 
 # 2. etcd가 중지되었는지 확인 (약 10초 대기)
-sudo crictl ps | grep etcd
-# 출력이 없으면 etcd가 중지된 것이다
+sudo crictl ps | grep etcd || true
 
 # 3. 기존 etcd 데이터 디렉토리 백업
 sudo mv /var/lib/etcd /var/lib/etcd.bak
 
 # 4. 스냅샷에서 복구 (새로운 data-dir로)
-ETCDCTL_API=3 etcdctl snapshot restore /opt/etcd-backup/etcd-snapshot-*.db \
+sudo env ETCDCTL_API=3 etcdctl snapshot restore /opt/etcd-backup/etcd-snapshot-*.db \
   --data-dir=/var/lib/etcd
-
-# 출력 예시:
-# 2026-03-19T14:35:22Z	info	snapshot/v3_snapshot.go:XXX	restoring snapshot
-# 2026-03-19T14:35:22Z	info	membership/cluster.go:XXX	added member
-# 2026-03-19T14:35:22Z	info	snapshot/v3_snapshot.go:XXX	restored snapshot
 
 # 5. etcd Static Pod 매니페스트 복원
 sudo mv /tmp/etcd.yaml.bak /etc/kubernetes/manifests/etcd.yaml
@@ -704,6 +664,8 @@ kubectl get nodes
 kubectl get pods -n kube-system
 ```
 
+> 실측 필요: CAP-CKA-003 — staging etcd Pod 인증서 경로, snapshot save/status/restore, kube-system 정상화 캡처.
+
 #### Step 3: 복구 후 검증
 
 ```bash
@@ -715,6 +677,8 @@ kubectl get pods --all-namespaces
 
 # 이전 기록과 비교
 diff /tmp/before-restore-ns.txt <(kubectl get namespaces)
+
+exit
 ```
 
 #### Step 4: etcd 복구 — CKA 시험에서의 포인트
@@ -777,10 +741,18 @@ etcd 스냅샷 복구의 내부 동작은 다음과 같다:
 
 #### 실습 전제
 
-이 저장소에서 클러스터별 kubeconfig는 `~/sideproejct/IaC_apple_sillicon/kubeconfig/{platform,dev,staging,prod}.yaml` 에 가동 시 자동 생성된다(gitignore). 아래처럼 네 파일을 한꺼번에 로드하면 `kubectl config get-contexts` 에 네 컨텍스트가 함께 보인다.
+이 저장소에서 클러스터별 kubeconfig는 `kubeconfig/{platform,dev,staging,prod}.yaml` 에 가동 시 자동 생성된다(gitignore). 여러 kubeconfig를 병합해 시험처럼 `use-context`를 연습할 수 있지만, 로컬 재현 명령은 컨텍스트 이름 충돌을 피하기 위해 `--kubeconfig "$REPO_ROOT/kubeconfig/<cluster>.yaml"` 형태를 우선한다.
 
 ```bash
-export KUBECONFIG=kubeconfig/platform.yaml:kubeconfig/dev.yaml:kubeconfig/staging.yaml:kubeconfig/prod.yaml
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+KCFG_PLATFORM="$REPO_ROOT/kubeconfig/platform.yaml"
+KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"
+KCFG_STAGING="$REPO_ROOT/kubeconfig/staging.yaml"
+KCFG_PROD="$REPO_ROOT/kubeconfig/prod.yaml"
+
+export KUBECONFIG="$KCFG_PLATFORM:$KCFG_DEV:$KCFG_STAGING:$KCFG_PROD"
 ```
 
 #### 등장 배경
@@ -793,13 +765,6 @@ kubeconfig가 표준화되기 전에는 클러스터마다 API Server 주소·�
 # 현재 kubeconfig의 모든 컨텍스트 확인
 kubectl config get-contexts
 
-# 출력 예시:
-# CURRENT   NAME       CLUSTER    AUTHINFO       NAMESPACE
-# *         platform   platform   platform-admin
-#           dev        dev        dev-admin
-#           staging    staging    staging-admin
-#           prod       prod       prod-admin
-
 # 현재 활성 컨텍스트 확인
 kubectl config current-context
 
@@ -810,29 +775,18 @@ kubectl config view
 #### Step 2: 컨텍스트 전환 실습
 
 ```bash
-# platform 클러스터로 전환
-kubectl config use-context platform
-kubectl get nodes
-# platform-master, platform-worker1, platform-worker2
-
-# dev 클러스터로 전환
-kubectl config use-context dev
-kubectl get nodes
-# dev-master, dev-worker1
-
-# staging 클러스터로 전환
-kubectl config use-context staging
-kubectl get nodes
-
-# prod 클러스터로 전환
-kubectl config use-context prod
-kubectl get nodes
-# prod-master, prod-worker1, prod-worker2
+# 로컬 재현: 명시적 kubeconfig로 대상 클러스터를 고정한다
+kubectl --kubeconfig "$KCFG_PLATFORM" get nodes
+kubectl --kubeconfig "$KCFG_DEV" get nodes
+kubectl --kubeconfig "$KCFG_STAGING" get nodes
+kubectl --kubeconfig "$KCFG_PROD" get nodes
 
 # 컨텍스트 전환 없이 특정 클러스터에 명령 실행
-kubectl --context=dev get pods -n demo
-kubectl --context=prod get pods --all-namespaces
+kubectl --kubeconfig "$KCFG_DEV" get pods -n demo
+kubectl --kubeconfig "$KCFG_PROD" get pods --all-namespaces
 ```
+
+> 실측 필요: CAP-CKA-001 — repo-root kubeconfig 4종으로 current-context, 각 클러스터 노드 조회, prod 읽기 전용 조회 캡처.
 
 #### Step 3: 기본 네임스페이스 설정
 
@@ -1390,7 +1344,7 @@ kubeadm 1.8 이후 `kubeadm upgrade`를 실행하면 인증서가 자동 갱신�
 
 ```bash
 # platform master 노드에 SSH 접속
-ssh admin@<platform-master-ip>
+ssh platform-master
 
 # 모든 인증서 만료일 확인
 sudo kubeadm certs check-expiration
@@ -1526,24 +1480,25 @@ Worker 노드의 `kubeadm upgrade node`는 kubelet 설정만 업데이트하며,
 #### Step 1: 현재 버전 확인
 
 ```bash
+# 로컬 재현은 staging에서만 수행한다. platform/prod는 관찰 전용이다.
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+KCFG_STAGING="$REPO_ROOT/kubeconfig/staging.yaml"
+
 # 클러스터 버전 확인
-kubectl --context=platform version
+kubectl --kubeconfig "$KCFG_STAGING" version
 
 # 노드별 kubelet 버전 확인
-kubectl --context=platform get nodes -o custom-columns='NAME:.metadata.name,VERSION:.status.nodeInfo.kubeletVersion'
-
-# 출력 예시:
-# NAME              VERSION
-# platform-master   v1.31.x
-# platform-worker1  v1.31.x
-# platform-worker2  v1.31.x
+kubectl --kubeconfig "$KCFG_STAGING" get nodes -o custom-columns='NAME:.metadata.name,VERSION:.status.nodeInfo.kubeletVersion'
 ```
+
+> 실측 필요: CAP-CKA-004 — staging 업그레이드 전 버전 확인과 staging Static Pod 생성/삭제 실습 캡처.
 
 #### Step 2: 업그레이드 계획 확인
 
 ```bash
 # master 노드에 SSH 접속
-ssh admin@<platform-master-ip>
+ssh staging-master
 
 # kubeadm 업그레이드 계획 확인
 sudo kubeadm upgrade plan
@@ -1574,7 +1529,8 @@ sudo kubeadm upgrade plan
 ```bash
 # === Control Plane 업그레이드 절차 ===
 
-# 1. kubeadm 업그레이드
+# 1. staging-master에서 kubeadm 업그레이드
+ssh staging-master
 sudo apt-mark unhold kubeadm
 sudo apt-get update
 sudo apt-get install -y kubeadm=1.32.x-*
@@ -1582,11 +1538,13 @@ sudo apt-mark hold kubeadm
 
 # 2. 업그레이드 적용
 sudo kubeadm upgrade apply v1.32.x
+exit
 
-# 3. 노드 drain (워크로드 이동)
-kubectl drain platform-master --ignore-daemonsets --delete-emptydir-data
+# 3. 로컬 터미널에서 노드 drain (워크로드 이동, 로컬 재현은 staging)
+kubectl --kubeconfig "$KCFG_STAGING" drain staging-master --ignore-daemonsets --delete-emptydir-data
 
-# 4. kubelet, kubectl 업그레이드
+# 4. staging-master에서 kubelet, kubectl 업그레이드
+ssh staging-master
 sudo apt-mark unhold kubelet kubectl
 sudo apt-get install -y kubelet=1.32.x-* kubectl=1.32.x-*
 sudo apt-mark hold kubelet kubectl
@@ -1594,17 +1552,18 @@ sudo apt-mark hold kubelet kubectl
 # 5. kubelet 재시작
 sudo systemctl daemon-reload
 sudo systemctl restart kubelet
+exit
 
-# 6. 노드 uncordon (스케줄링 재개)
-kubectl uncordon platform-master
+# 6. 로컬 터미널에서 노드 uncordon (스케줄링 재개)
+kubectl --kubeconfig "$KCFG_STAGING" uncordon staging-master
 
 # === Worker Node 업그레이드 절차 ===
 
-# 1. 워커 노드 drain
-kubectl drain platform-worker1 --ignore-daemonsets --delete-emptydir-data
+# 1. 로컬 터미널에서 워커 노드 drain
+kubectl --kubeconfig "$KCFG_STAGING" drain staging-worker1 --ignore-daemonsets --delete-emptydir-data
 
 # 2. 워커 노드에서 kubeadm 업그레이드
-ssh admin@<platform-worker1-ip>
+ssh staging-worker1
 sudo apt-mark unhold kubeadm
 sudo apt-get update
 sudo apt-get install -y kubeadm=1.32.x-*
@@ -1620,21 +1579,21 @@ sudo systemctl restart kubelet
 exit
 
 # 4. 워커 노드 uncordon
-kubectl uncordon platform-worker1
+kubectl --kubeconfig "$KCFG_STAGING" uncordon staging-worker1
 ```
 
 #### Step 4: 업그레이드 후 검증
 
 ```bash
 # 모든 노드 버전 확인
-kubectl --context=platform get nodes
+kubectl --kubeconfig "$KCFG_STAGING" get nodes
 
 # 컨트롤 플레인 Pod 상태 확인
-kubectl --context=platform get pods -n kube-system
+kubectl --kubeconfig "$KCFG_STAGING" get pods -n kube-system
 
 # 클러스터 건강 상태 확인
-kubectl --context=platform get cs 2>/dev/null
-kubectl --context=platform cluster-info
+kubectl --kubeconfig "$KCFG_STAGING" get cs 2>/dev/null
+kubectl --kubeconfig "$KCFG_STAGING" cluster-info
 ```
 
 **확인 문제**:
@@ -2074,45 +2033,42 @@ CKA 시험에서는 nodeSelector와 nodeAffinity 모두 출제된다. nodeSelect
 #### Step 1: 노드 레이블 확인
 
 ```bash
-# platform 클러스터 노드의 기존 레이블 확인
-kubectl --context=platform get nodes --show-labels
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"
+
+# dev 클러스터 노드의 기존 레이블 확인
+kubectl --kubeconfig "$KCFG_DEV" get nodes --show-labels
 
 # 특정 노드의 레이블만 확인
-kubectl --context=platform get node platform-worker1 -o jsonpath='{.metadata.labels}' | python3 -m json.tool
+kubectl --kubeconfig "$KCFG_DEV" get node dev-worker1 -o jsonpath='{.metadata.labels}' | python3 -m json.tool
 ```
 
 #### Step 2: 커스텀 레이블 추가
 
 ```bash
-# worker1에 disk=ssd 레이블 추가
-kubectl --context=platform label node platform-worker1 disk=ssd
-
-# worker2에 disk=hdd 레이블 추가
-kubectl --context=platform label node platform-worker2 disk=hdd
+# dev-worker1에 실습 전용 레이블 추가
+kubectl --kubeconfig "$KCFG_DEV" label node dev-worker1 cka-lab-disk=ssd --overwrite
 
 # 레이블 확인
-kubectl --context=platform get nodes -L disk
-
-# 출력 예시:
-# NAME              STATUS   ROLES           AGE   VERSION   DISK
-# platform-master   Ready    control-plane   30d   v1.31.x
-# platform-worker1  Ready    <none>          30d   v1.31.x   ssd
-# platform-worker2  Ready    <none>          30d   v1.31.x   hdd
+kubectl --kubeconfig "$KCFG_DEV" get nodes -L cka-lab-disk
 ```
 
 #### Step 3: nodeSelector를 사용한 Pod 배치
 
 ```bash
+kubectl --kubeconfig "$KCFG_DEV" create namespace cka-node-lab
+
 # SSD 노드에만 배치되는 Pod 생성
-kubectl --context=platform apply -f - <<EOF
+kubectl --kubeconfig "$KCFG_DEV" apply -f - <<EOF
 apiVersion: v1
 kind: Pod
 metadata:
   name: ssd-pod
-  namespace: default
+  namespace: cka-node-lab
 spec:
   nodeSelector:
-    disk: ssd
+    cka-lab-disk: ssd
   containers:
   - name: app
     image: nginx:1.25
@@ -2122,66 +2078,42 @@ spec:
         memory: 64Mi
 EOF
 
-# Pod가 worker1에 배치되었는지 확인
-kubectl --context=platform get pod ssd-pod -o wide
-# NODE 열에 platform-worker1이 표시되어야 한다
-
-# HDD 노드에만 배치되는 Pod 생성
-kubectl --context=platform apply -f - <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: hdd-pod
-  namespace: default
-spec:
-  nodeSelector:
-    disk: hdd
-  containers:
-  - name: app
-    image: nginx:1.25
-    resources:
-      requests:
-        cpu: 50m
-        memory: 64Mi
-EOF
-
-# Pod가 worker2에 배치되었는지 확인
-kubectl --context=platform get pod hdd-pod -o wide
+# Pod가 dev-worker1에 배치되었는지 확인
+kubectl --kubeconfig "$KCFG_DEV" -n cka-node-lab get pod ssd-pod -o wide
 ```
+
+> 실측 필요: CAP-CKA-005 — dev nodeSelector, taint/toleration 적용 전후 스케줄링 결과 캡처.
 
 #### Step 4: 존재하지 않는 레이블로 nodeSelector 테스트
 
 ```bash
 # 존재하지 않는 레이블 — Pod가 Pending 상태에 머문다
-kubectl --context=platform apply -f - <<EOF
+kubectl --kubeconfig "$KCFG_DEV" apply -f - <<EOF
 apiVersion: v1
 kind: Pod
 metadata:
   name: pending-pod
-  namespace: default
+  namespace: cka-node-lab
 spec:
   nodeSelector:
-    disk: nvme
+    cka-lab-disk: nvme
   containers:
   - name: app
     image: nginx:1.25
 EOF
 
 # Pending 상태 확인
-kubectl --context=platform get pod pending-pod
-# STATUS: Pending
+kubectl --kubeconfig "$KCFG_DEV" -n cka-node-lab get pod pending-pod
 
 # 이벤트에서 원인 확인
-kubectl --context=platform describe pod pending-pod | grep -A5 Events
-# Warning  FailedScheduling  ...  0/3 nodes are available: 3 node(s) didn't match Pod's node affinity/selector
+kubectl --kubeconfig "$KCFG_DEV" -n cka-node-lab describe pod pending-pod | grep -A5 Events
 ```
 
 #### Step 5: 정리
 
 ```bash
-kubectl --context=platform delete pod ssd-pod hdd-pod pending-pod
-kubectl --context=platform label node platform-worker1 disk-
-kubectl --context=platform label node platform-worker2 disk-
+kubectl --kubeconfig "$KCFG_DEV" delete namespace cka-node-lab
+kubectl --kubeconfig "$KCFG_DEV" label node dev-worker1 cka-lab-disk-
 ```
 
 **확인 문제**:
@@ -2227,43 +2159,45 @@ Toleration의 `operator` 필드:
 #### Step 1: 현재 노드의 Taint 확인
 
 ```bash
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"
+
 # 모든 클러스터의 Taint 확인
-for ctx in platform dev staging prod; do
-  echo "=== $ctx ==="
-  kubectl --context=$ctx get nodes -o custom-columns='NAME:.metadata.name,TAINTS:.spec.taints'
+for cluster in platform dev staging prod; do
+  echo "=== $cluster ==="
+  kubectl --kubeconfig "$REPO_ROOT/kubeconfig/${cluster}.yaml" get nodes -o custom-columns='NAME:.metadata.name,TAINTS:.spec.taints'
   echo ""
 done
 
-# platform 클러스터의 master 노드 Taint 확인
-kubectl --context=platform describe node platform-master | grep -A3 Taints
-
-# 출력 예시:
-# Taints:             node-role.kubernetes.io/control-plane:NoSchedule
+# dev 클러스터의 master 노드 Taint 확인
+kubectl --kubeconfig "$KCFG_DEV" describe node dev-master | grep -A3 Taints
 ```
 
 #### Step 2: 워커 노드에 Taint 추가
 
 ```bash
-# platform-worker1에 Taint 추가
-kubectl --context=platform taint nodes platform-worker1 env=production:NoSchedule
+# dev-worker1에 실습 전용 Taint 추가
+kubectl --kubeconfig "$KCFG_DEV" taint nodes dev-worker1 cka-lab-env=reserved:NoSchedule
 
 # Taint 확인
-kubectl --context=platform describe node platform-worker1 | grep -A3 Taints
-# Taints:             env=production:NoSchedule
+kubectl --kubeconfig "$KCFG_DEV" describe node dev-worker1 | grep -A3 Taints
 ```
 
 #### Step 3: Toleration 없는 Pod 배치 시도
 
 ```bash
-# Toleration 없는 Pod — worker1에는 배치되지 않는다
-kubectl --context=platform apply -f - <<EOF
+kubectl --kubeconfig "$KCFG_DEV" create namespace cka-taint-lab
+
+# Toleration 없는 Pod — dev-worker1에는 배치되지 않고 Pending에 머문다
+kubectl --kubeconfig "$KCFG_DEV" apply -f - <<EOF
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: no-toleration
-  namespace: default
+  namespace: cka-taint-lab
 spec:
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: no-toleration
@@ -2281,22 +2215,22 @@ spec:
             memory: 64Mi
 EOF
 
-# Pod 배치 노드 확인 — worker2에만 배치된다
-kubectl --context=platform get pods -l app=no-toleration -o wide
+# Pod 상태 확인
+kubectl --kubeconfig "$KCFG_DEV" -n cka-taint-lab get pods -l app=no-toleration -o wide
 ```
 
 #### Step 4: Toleration 있는 Pod 배치
 
 ```bash
-# Toleration이 있는 Pod — worker1에도 배치될 수 있다
-kubectl --context=platform apply -f - <<EOF
+# Toleration이 있는 Pod — dev-worker1에 배치될 수 있다
+kubectl --kubeconfig "$KCFG_DEV" apply -f - <<EOF
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: with-toleration
-  namespace: default
+  namespace: cka-taint-lab
 spec:
-  replicas: 4
+  replicas: 1
   selector:
     matchLabels:
       app: with-toleration
@@ -2306,9 +2240,9 @@ spec:
         app: with-toleration
     spec:
       tolerations:
-      - key: "env"
+      - key: "cka-lab-env"
         operator: "Equal"
-        value: "production"
+        value: "reserved"
         effect: "NoSchedule"
       containers:
       - name: app
@@ -2319,29 +2253,32 @@ spec:
             memory: 64Mi
 EOF
 
-# Pod 배치 확인 — worker1, worker2 모두에 분산 배치된다
-kubectl --context=platform get pods -l app=with-toleration -o wide
+# Pod 배치 확인
+kubectl --kubeconfig "$KCFG_DEV" -n cka-taint-lab get pods -l app=with-toleration -o wide
 ```
+
+> 실측 필요: CAP-CKA-005 — dev nodeSelector, taint/toleration 적용 전후 스케줄링 결과 캡처.
 
 #### Step 5: NoExecute 효과 테스트
 
-```bash
-# NoExecute Taint — 기존 Pod도 퇴거(evict)시킨다
-kubectl --context=platform taint nodes platform-worker2 maintenance=true:NoExecute
+`NoExecute`는 기존 Pod를 실제로 퇴거시키므로 platform/prod에서 실행하지 않는다. 로컬에서 효과를 확인해야 하면 dev 또는 staging에서 실습 네임스페이스만 준비한 뒤 즉시 taint를 제거한다.
 
-# worker2에 있던 Pod가 퇴거되는 것을 확인
-kubectl --context=platform get pods -l app=no-toleration -o wide
-# 모든 Pod가 Pending 상태가 될 수 있다 (worker1도 Taint가 있으므로)
+```bash
+# 선택 실습(dev/staging 전용): NoExecute Taint — 기존 Pod도 퇴거(evict)시킨다
+kubectl --kubeconfig "$KCFG_DEV" taint nodes dev-worker1 cka-maintenance=true:NoExecute
+
+# 퇴거 상태 확인
+kubectl --kubeconfig "$KCFG_DEV" -n cka-taint-lab get pods -o wide
 
 # NoExecute Taint 제거
-kubectl --context=platform taint nodes platform-worker2 maintenance=true:NoExecute-
+kubectl --kubeconfig "$KCFG_DEV" taint nodes dev-worker1 cka-maintenance=true:NoExecute-
 ```
 
 #### Step 6: 정리
 
 ```bash
-kubectl --context=platform delete deployment no-toleration with-toleration
-kubectl --context=platform taint nodes platform-worker1 env=production:NoSchedule-
+kubectl --kubeconfig "$KCFG_DEV" delete namespace cka-taint-lab
+kubectl --kubeconfig "$KCFG_DEV" taint nodes dev-worker1 cka-lab-env=reserved:NoSchedule-
 ```
 
 **확인 문제**:
@@ -2556,26 +2493,27 @@ CKA 시험에서 Static Pod 관련 출제 패턴은 다음과 같다:
 #### Step 1: 기존 Static Pod 확인
 
 ```bash
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+KCFG_STAGING="$REPO_ROOT/kubeconfig/staging.yaml"
+
 # kube-system의 Static Pod 확인 (이름에 노드명이 접미사로 붙는다)
-kubectl --context=platform get pods -n kube-system | grep platform-master
+kubectl --kubeconfig "$KCFG_STAGING" get pods -n kube-system | grep staging-master
 
 # SSH로 매니페스트 디렉토리 확인
-ssh admin@<platform-master-ip>
+ssh staging-master
 ls -la /etc/kubernetes/manifests/
-# etcd.yaml
-# kube-apiserver.yaml
-# kube-controller-manager.yaml
-# kube-scheduler.yaml
 
 # kubelet 설정에서 staticPodPath 확인
 sudo grep staticPodPath /var/lib/kubelet/config.yaml
-# staticPodPath: /etc/kubernetes/manifests
+exit
 ```
 
 #### Step 2: 커스텀 Static Pod 생성
 
 ```bash
 # master 노드에서 Static Pod 매니페스트 생성
+ssh staging-master
 sudo tee /etc/kubernetes/manifests/static-nginx.yaml << 'EOF'
 apiVersion: v1
 kind: Pod
@@ -2597,35 +2535,30 @@ spec:
         cpu: 100m
         memory: 128Mi
 EOF
+exit
 
 # kubelet이 자동으로 Static Pod를 생성한다 (수초 대기)
-# API Server에서 확인 (이름에 -platform-master 접미사)
-kubectl --context=platform get pods --all-namespaces | grep static-nginx
-# static-nginx-platform-master   1/1     Running   0   10s
+# API Server에서 확인 (이름에 -staging-master 접미사)
+kubectl --kubeconfig "$KCFG_STAGING" get pods --all-namespaces | grep static-nginx
 ```
+
+> 실측 필요: CAP-CKA-004 — staging 업그레이드 전 버전 확인과 staging Static Pod 생성/삭제 실습 캡처.
 
 #### Step 3: Static Pod 삭제 시도
 
 ```bash
 # API Server를 통한 삭제 시도 — 삭제되지 않는다 (mirror pod)
-kubectl --context=platform delete pod static-nginx-platform-master
-# Pod가 즉시 다시 생성된다
+kubectl --kubeconfig "$KCFG_STAGING" delete pod static-nginx-staging-master
 
-kubectl --context=platform get pods | grep static-nginx
-# 여전히 Running 상태
+kubectl --kubeconfig "$KCFG_STAGING" get pods --all-namespaces | grep static-nginx
 
 # 매니페스트 파일을 삭제해야 Static Pod가 제거된다
+ssh staging-master
 sudo rm /etc/kubernetes/manifests/static-nginx.yaml
+exit
 
 # 확인 (수초 대기)
-kubectl --context=platform get pods | grep static-nginx
-# Pod가 사라진다
-```
-
-#### Step 4: SSH 접속 종료
-
-```bash
-exit
+kubectl --kubeconfig "$KCFG_STAGING" get pods --all-namespaces | grep static-nginx
 ```
 
 **확인 문제**:
@@ -2636,7 +2569,7 @@ exit
 **확인 문제 풀이**:
 1. **kubelet**이 직접 관리한다. kube-apiserver, kube-controller-manager, kube-scheduler, etcd 등 Control Plane 컴포넌트도 kubelet이 Static Pod로 관리한다. kubelet은 `staticPodPath`에 지정된 디렉토리의 매니페스트 파일을 주기적으로 스캔하고, 파일이 추가/수정/삭제되면 해당 Pod를 생성/재시작/삭제한다. kube-apiserver와 독립적으로 동작하므로, API Server가 다운되어도 Static Pod는 계속 실행된다.
 2. `kubectl delete pod`로 삭제하는 것은 미러 Pod(mirror pod)만 삭제하는 것이다. 미러 Pod는 kubelet이 API Server에 생성한 읽기 전용 복사본이다. 미러 Pod가 삭제되어도 실제 Static Pod는 kubelet에 의해 계속 실행 중이며, kubelet이 즉시 새 미러 Pod를 생성한다. Static Pod를 실제로 제거하려면 해당 노드의 `staticPodPath` 디렉토리에서 매니페스트 파일을 삭제해야 한다.
-3. (1) **관리 주체**: Static Pod는 kubelet이, 일반 Pod는 kube-apiserver → kube-controller-manager → kubelet 체인으로 관리된다. (2) **API Server 의존성**: Static Pod는 API Server 없이도 동작하지만, 일반 Pod는 API Server가 정상이어야 생성/관리된다. (3) **ReplicaSet/Deployment 관리**: Static Pod는 Deployment, ReplicaSet 등 상위 컨트롤러에 의해 관리될 수 없다. 일반 Pod는 Deployment, StatefulSet, Job 등에 의해 관리된다. (추가) Static Pod의 이름에는 노드명이 접미사로 자동 추가된다 (예: `static-nginx-platform-master`).
+3. (1) **관리 주체**: Static Pod는 kubelet이, 일반 Pod는 kube-apiserver → kube-controller-manager → kubelet 체인으로 관리된다. (2) **API Server 의존성**: Static Pod는 API Server 없이도 동작하지만, 일반 Pod는 API Server가 정상이어야 생성/관리된다. (3) **ReplicaSet/Deployment 관리**: Static Pod는 Deployment, ReplicaSet 등 상위 컨트롤러에 의해 관리될 수 없다. 일반 Pod는 Deployment, StatefulSet, Job 등에 의해 관리된다. (추가) Static Pod의 이름에는 노드명이 접미사로 자동 추가된다 (예: `static-nginx-staging-master`).
 
 ---
 
@@ -4959,9 +4892,9 @@ CPU throttling과의 차이: CPU 제한 초과 시에는 cgroup의 CPU bandwidth
 
 #### 실습 전제
 
-- 대상 클러스터(여기서는 platform)가 가동 중이어야 한다. `./scripts/boot.sh` 로 VM을 띄우고, 재부팅 직후라면 `./scripts/fix-cluster-ip-drift.sh platform` 으로 IP 드리프트를 복구한 상태여야 한다.
-- kubectl 검증 명령은 kubeconfig가 `~/sideproejct/IaC_apple_sillicon/kubeconfig/platform.yaml` 에 있다고 가정한다. 문서의 `--context=platform` 은 이 kubeconfig를 `KUBECONFIG`로 로드했을 때의 컨텍스트 이름이다(`export KUBECONFIG=kubeconfig/platform.yaml` 또는 `--kubeconfig kubeconfig/platform.yaml` 로 대체 가능).
-- 노드 SSH는 전용 키가 전 노드에 배포돼 있어 `ssh platform-worker1` 처럼 **VM 이름 별칭으로 비밀번호 없이** 접속된다(키 `~/.ssh/tart_k8scert`, 키 미배포 시 `./scripts/setup-ssh-keys.sh platform` 으로 배포). 아래 예시의 `ssh admin@<platform-worker1-ip>` 는 이 별칭(`ssh platform-worker1`)으로 대체해도 동일하게 동작한다. IP는 재부팅마다 바뀌므로 별칭 접속을 권장한다.
+- 대상 클러스터(여기서는 dev)가 가동 중이어야 한다. `./scripts/boot.sh` 로 VM을 띄우고, 재부팅 직후라면 `./scripts/fix-cluster-ip-drift.sh dev` 로 IP 드리프트를 복구한 상태여야 한다.
+- kubectl 검증 명령은 `REPO_ROOT="$(git rev-parse --show-toplevel)"`, `cd "$REPO_ROOT"`, `KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"` 를 먼저 설정한 뒤 `--kubeconfig "$KCFG_DEV"` 로 실행한다.
+- 노드 SSH는 전용 키가 전 노드에 배포돼 있어 `ssh dev-worker1` 처럼 **VM 이름 별칭으로 비밀번호 없이** 접속된다(키 `~/.ssh/tart_k8scert`, 키 미배포 시 `./scripts/setup-ssh-keys.sh dev` 로 배포). IP는 재부팅마다 바뀌므로 별칭 접속을 권장한다.
 - 노드 내부에서 다루는 인증서 경로의 의미: `/var/lib/kubelet/pki/kubelet-client-current.pem` 은 kubelet이 API Server에 자신을 증명하는 **클라이언트 인증서**(만료되면 노드가 NotReady), `/etc/kubernetes/kubelet.conf` 는 그 인증서와 API Server 주소를 담은 **kubeconfig**다. 이 둘이 SSH 진단의 핵심 파일이다.
 
 #### 등장 배경
@@ -4988,17 +4921,11 @@ kubelet은 다음 과정으로 API Server와 통신한다:
 #### Step 1: SSH 접속 및 kubelet 상태 확인
 
 ```bash
-# platform 워커 노드에 SSH 접속
-ssh admin@<platform-worker1-ip>
+# dev 워커 노드에 SSH 접속
+ssh dev-worker1
 
 # kubelet 서비스 상태 확인
 sudo systemctl status kubelet
-
-# 출력 예시 (정상):
-# ● kubelet.service - kubelet: The Kubernetes Node Agent
-#      Loaded: loaded (/lib/systemd/system/kubelet.service; enabled)
-#      Active: active (running) since ...
-#   Main PID: xxxx (kubelet)
 
 # kubelet 로그 확인 (최근 50줄)
 sudo journalctl -u kubelet --no-pager --since "10 minutes ago" | tail -50
@@ -5011,24 +4938,24 @@ sudo cat /lib/systemd/system/kubelet.service
 sudo cat /etc/systemd/system/kubelet.service.d/10-kubeadm.conf
 ```
 
+> 실측 필요: CAP-CKA-006 — dev-worker1 kubelet 상태, NotReady 진단, drain/uncordon 복구 확인 캡처.
+
 #### Step 2: kubelet 장애 시뮬레이션 및 복구
 
 ```bash
-# 주의: 이 실습은 실제 노드에 영향을 미친다. 비사용 시간에 수행하라.
+# 주의: 이 실습은 dev 노드에 영향을 미친다. platform/prod에서는 실행하지 않는다.
 
 # kubelet 중지 시뮬레이션
 # sudo systemctl stop kubelet
 
 # API Server에서 노드 상태 확인 (다른 터미널에서)
-# kubectl --context=platform get nodes
-# platform-worker1   NotReady   <none>   30d   v1.31.x
+# kubectl --kubeconfig "$KCFG_DEV" get nodes
 
 # kubelet 재시작
 # sudo systemctl restart kubelet
 
 # 복구 확인
-# kubectl --context=platform get nodes
-# platform-worker1   Ready   <none>   30d   v1.31.x
+# kubectl --kubeconfig "$KCFG_DEV" get nodes
 ```
 
 #### Step 3: kubelet 로그 분석
@@ -5127,7 +5054,7 @@ sudo journalctl -u kubelet | grep "config" | tail -5
 
 ```bash
 # master 노드에 SSH 접속
-ssh admin@<platform-master-ip>
+ssh platform-master
 
 # 모든 인증서 만료일 확인
 sudo kubeadm certs check-expiration
@@ -5492,7 +5419,7 @@ kubectl --context=dev logs -n kube-system -l component=etcd --tail=20
 
 ```bash
 # SSH로 노드 접속
-ssh admin@<dev-worker1-ip>
+ssh dev-worker1
 
 # crictl로 컨테이너 목록 확인
 sudo crictl ps
@@ -5531,18 +5458,22 @@ exit
 #### Step 1: 노드 상태 확인
 
 ```bash
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"
+
 # 현재 노드 상태 확인
-kubectl --context=platform get nodes
+kubectl --kubeconfig "$KCFG_DEV" get nodes
 
 # 노드 조건(Conditions) 상세 확인
-kubectl --context=platform get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{range .status.conditions[*]}  {.type}: {.status} - {.message}{"\n"}{end}{"\n"}{end}'
+kubectl --kubeconfig "$KCFG_DEV" get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{range .status.conditions[*]}  {.type}: {.status} - {.message}{"\n"}{end}{"\n"}{end}'
 ```
 
 #### Step 2: NotReady 원인 진단 절차
 
 ```bash
 # 1. 노드 describe로 Conditions 확인
-kubectl --context=platform describe node platform-worker1 | grep -A20 Conditions
+kubectl --kubeconfig "$KCFG_DEV" describe node dev-worker1 | grep -A20 Conditions
 
 # 주요 Conditions:
 # Ready:                True (정상) / False (비정상) / Unknown (통신 불가)
@@ -5552,7 +5483,7 @@ kubectl --context=platform describe node platform-worker1 | grep -A20 Conditions
 # NetworkUnavailable:   False (정상) / True (네트워크 설정 미완료)
 
 # 2. SSH로 노드 접속하여 확인
-ssh admin@<platform-worker1-ip>
+ssh dev-worker1
 
 # kubelet 상태
 sudo systemctl status kubelet
@@ -5579,19 +5510,21 @@ exit
 
 ```bash
 # kubelet 재시작
-ssh admin@<platform-worker1-ip>
+ssh dev-worker1
 sudo systemctl restart kubelet
 exit
 
 # 노드 상태 확인
-kubectl --context=platform get nodes
+kubectl --kubeconfig "$KCFG_DEV" get nodes
 # Ready 상태로 복구되었는지 확인
 
-# 노드 drain 및 uncordon (유지보수 시)
-kubectl --context=platform drain platform-worker1 --ignore-daemonsets --delete-emptydir-data
+# 노드 drain 및 uncordon (dev 유지보수 시뮬레이션 전용)
+kubectl --kubeconfig "$KCFG_DEV" drain dev-worker1 --ignore-daemonsets --delete-emptydir-data
 # 유지보수 작업 수행
-kubectl --context=platform uncordon platform-worker1
+kubectl --kubeconfig "$KCFG_DEV" uncordon dev-worker1
 ```
+
+> 실측 필요: CAP-CKA-006 — dev-worker1 kubelet 상태, NotReady 진단, drain/uncordon 복구 확인 캡처.
 
 #### 노드 NotReady 상태 복구 체크리스트
 
@@ -5608,7 +5541,7 @@ kubectl describe node <name> | grep -A20 Conditions
 
 ```bash
 # 2. SSH 접속 후 kubelet/containerd 상태 확인
-ssh admin@<node-ip>
+ssh dev-worker1
 sudo systemctl status kubelet
 sudo systemctl status containerd
 
@@ -5644,7 +5577,7 @@ sudo systemctl restart kubelet
 
 ```bash
 # SSH로 노드 접속
-ssh admin@<dev-worker1-ip>
+ssh dev-worker1
 
 # containerd 상태 확인
 sudo systemctl status containerd
@@ -5751,27 +5684,30 @@ CKA 시험은 15~20개의 문제로 구성되며, 각 문제는 독립적인 작
 
 **제한 시간: 25분**
 
-**문제 1** (7점): `platform` 클러스터의 etcd를 `/opt/etcd-backup-scenario1.db` 경로에 백업하라. 인증서 경로는 etcd Pod의 YAML에서 확인하라.
+**문제 1** (7점): `staging` 클러스터의 etcd를 `/opt/etcd-backup-scenario1.db` 경로에 백업하라. 인증서 경로는 etcd Pod의 YAML에서 확인하라.
 
 ```bash
 # 풀이:
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+KCFG_STAGING="$REPO_ROOT/kubeconfig/staging.yaml"
 
 # 1. 인증서 경로 확인
-kubectl --context=platform -n kube-system get pod etcd-platform-master -o yaml | \
+kubectl --kubeconfig "$KCFG_STAGING" -n kube-system get pod etcd-staging-master -o yaml | \
   grep -E "(--cert-file|--key-file|--trusted-ca-file|--listen-client)"
 
 # 2. SSH 접속
-ssh admin@<platform-master-ip>
+ssh staging-master
 
 # 3. 백업 실행
-ETCDCTL_API=3 etcdctl snapshot save /opt/etcd-backup-scenario1.db \
+sudo env ETCDCTL_API=3 etcdctl snapshot save /opt/etcd-backup-scenario1.db \
   --endpoints=https://127.0.0.1:2379 \
   --cacert=/etc/kubernetes/pki/etcd/ca.crt \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
   --key=/etc/kubernetes/pki/etcd/server.key
 
 # 4. 검증
-ETCDCTL_API=3 etcdctl snapshot status /opt/etcd-backup-scenario1.db --write-table
+sudo env ETCDCTL_API=3 etcdctl snapshot status /opt/etcd-backup-scenario1.db --write-out=table
 
 exit
 ```
@@ -5808,30 +5744,36 @@ kubectl --context=dev auth can-i delete deployments --as=system:serviceaccount:d
 # no
 ```
 
-**문제 3** (5점): `platform` 클러스터에서 `platform-worker1` 노드를 유지보수 모드로 전환하라. 기존 워크로드를 안전하게 이동시키고, DaemonSet은 무시하라. 유지보수 완료 후 노드를 다시 스케줄링 가능 상태로 복원하라.
+**문제 3** (5점): 시험장 가상 `prod` 컨텍스트에서 워커 노드를 유지보수 모드로 전환하라. 기존 워크로드를 안전하게 이동시키고, DaemonSet은 무시하라. 유지보수 완료 후 노드를 다시 스케줄링 가능 상태로 복원하라.
+
+이 저장소의 실제 `prod`는 읽기 전용이므로 로컬 재현은 `dev-worker1`에서 수행한다. dev는 워커가 1대라서 실제 서비스 이동이 아니라 drain/uncordon 절차와 상태 변화를 익히는 목적이다.
 
 ```bash
 # 풀이:
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"
 
 # 1. 현재 상태 확인
-kubectl --context=platform get pods -o wide --all-namespaces | grep platform-worker1
+kubectl --kubeconfig "$KCFG_DEV" get pods -o wide --all-namespaces | grep dev-worker1
 
-# 2. 노드 drain
-kubectl --context=platform drain platform-worker1 --ignore-daemonsets --delete-emptydir-data
+# 2. 노드 drain(dev 실습 전용)
+kubectl --kubeconfig "$KCFG_DEV" drain dev-worker1 --ignore-daemonsets --delete-emptydir-data
 
 # 3. 노드 상태 확인 — SchedulingDisabled
-kubectl --context=platform get nodes
+kubectl --kubeconfig "$KCFG_DEV" get nodes
 
 # 4. 유지보수 작업 수행 (시뮬레이션)
 echo "유지보수 작업 완료"
 
 # 5. 노드 uncordon
-kubectl --context=platform uncordon platform-worker1
+kubectl --kubeconfig "$KCFG_DEV" uncordon dev-worker1
 
 # 6. 확인
-kubectl --context=platform get nodes
-# STATUS: Ready (SchedulingDisabled 없음)
+kubectl --kubeconfig "$KCFG_DEV" get nodes
 ```
+
+> 실측 필요: CAP-CKA-006 — dev-worker1 kubelet 상태, NotReady 진단, drain/uncordon 복구 확인 캡처.
 
 **문제 4** (8점): `dev` 클러스터에서 새로운 kubeconfig 파일을 `/tmp/scenario1.kubeconfig`에 생성하라. 조건:
 - 클러스터 이름: `dev-cluster`
@@ -6396,7 +6338,7 @@ kubectl logs <pod> -n <ns> --previous
 kubectl get events -n <ns> --sort-by='.lastTimestamp'
 
 # 노드 진단
-ssh admin@<node>
+ssh dev-worker1
 sudo systemctl status kubelet
 sudo journalctl -u kubelet --no-pager | tail -50
 
@@ -6432,7 +6374,7 @@ tart 환경은 재부팅 시 VM IP가 재할당된다. IP 드리프트가 발생
 | ArgoCD | `http://<node-ip>:30800` | GitOps 배포 관리 |
 | Jenkins | `http://<node-ip>:30900` | CI/CD 파이프라인 |
 | AlertManager | `http://<node-ip>:30903` | 알림 관리 |
-| SSH | `admin` / `admin` | 노드 접속 |
+| SSH | `ssh dev-master`, `ssh staging-worker1` 등 VM 이름 별칭 | 노드 접속 |
 
 ### 시험 시간 배분 권장
 

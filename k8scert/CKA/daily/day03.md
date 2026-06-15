@@ -758,9 +758,11 @@ exit
 
 ### 문제 4. 노드 drain [4%]
 
-**컨텍스트:** `kubectl config use-context prod`
+**시험장 컨텍스트:** `kubectl config use-context prod` (가상 시험 컨텍스트)
 
 `prod-worker1` 노드를 유지보수를 위해 스케줄링 불가 상태로 만들고, 모든 워크로드를 퇴거하라. DaemonSet은 무시하라.
+
+> 로컬 재현 주의: 이 저장소의 실제 `prod`는 읽기 전용이다. 아래 풀이의 로컬 실행 명령은 `dev-worker1`을 대상으로 한다. dev는 워커가 1대이므로 워크로드가 다른 워커로 이동하는 장면까지 재현하기보다, `drain`이 `cordon`을 포함하고 노드 상태를 `SchedulingDisabled`로 바꾸는 절차를 익히는 목적이다.
 
 > 풀이를 펼치기 전에 직접 손으로 시도해보라. cordon만으로 충분한지, drain이 필요한지, 어떤 옵션이 빠지면 명령이 멈추는지 먼저 따져본다.
 
@@ -768,25 +770,27 @@ exit
 <summary>풀이 과정</summary>
 
 ```bash
-kubectl config use-context prod
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+KCFG_DEV="$REPO_ROOT/kubeconfig/dev.yaml"
 
-# drain 실행
-kubectl drain prod-worker1 --ignore-daemonsets --delete-emptydir-data
+# drain 실행(dev 로컬 실습 전용)
+kubectl --kubeconfig "$KCFG_DEV" drain dev-worker1 --ignore-daemonsets --delete-emptydir-data
 
 # 상태 확인
-kubectl get nodes
-# prod-worker1: Ready,SchedulingDisabled
+kubectl --kubeconfig "$KCFG_DEV" get nodes
 
 # Pod가 다른 노드로 이동했는지 확인
-kubectl get pods -A -o wide | grep prod-worker1
-# DaemonSet Pod만 남아있어야 함
+kubectl --kubeconfig "$KCFG_DEV" get pods -A -o wide | grep dev-worker1
 
 # 유지보수 완료 후 uncordon
-kubectl uncordon prod-worker1
+kubectl --kubeconfig "$KCFG_DEV" uncordon dev-worker1
 
 # 정상 상태 확인
-kubectl get nodes
+kubectl --kubeconfig "$KCFG_DEV" get nodes
 ```
+
+> 실측 필요: CAP-CKA-006 — dev-worker1 kubelet 상태, NotReady 진단, drain/uncordon 복구 확인 캡처.
 
 **핵심:**
 - `--ignore-daemonsets`: DaemonSet Pod는 다른 노드로 이동 불가하므로 무시
@@ -1310,4 +1314,3 @@ Control Plane 첫 번째 노드는 `kubeadm upgrade apply v1.XX.Y`를 사용한�
 - [쿠버네티스 공식 문서 — kubeadm upgrade](https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/) : 업그레이드 전체 절차 및 버전별 주의사항
 - [쿠버네티스 버전 스큐 정책](https://kubernetes.io/releases/version-skew-policy/) : apiserver·kubelet·kubectl 간 허용 버전 차이 규칙
 - [etcd Raft 논문 (Ongaro & Ousterhout 2014)](https://raft.github.io/raft.pdf) : etcd 합의 알고리즘의 원리를 깊이 이해하려면 이 논문을 읽는다
-
